@@ -1,0 +1,21 @@
+{
+  "name": "comment-check",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI agent that checks whether reviewer comments on a Word document were actually addressed in the next version.",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "samples": "node scripts/make-samples.js",
+    "eval": "node --env-file-if-exists=.env evals/run.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "jszip": "^3.10.2",
+    "multer": "^2.5.0"
+  }
+}

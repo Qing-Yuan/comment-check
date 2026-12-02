@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>comment-check</title>
+    <style>
+      :root { --bg: #fafaf8; --fg: #1d1d1f; --muted: #6b6b70; --card: #fff; --line: #e4e4e0;
+        --ok: #1f7a4d; --part: #a86400; --bad: #b3261e; --ask: #4a4ab0; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+      main { max-width: 860px; margin: 0 auto; padding: 32px 16px; }
+      h1 { margin: 0 0 4px; }
+      p.lede { margin: 0 0 24px; color: var(--muted); }
+      form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+      label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+      button { padding: 10px 18px; border: 0; border-radius: 8px; background: var(--fg); color: var(--bg); font: inherit; cursor: pointer; }
+      button:disabled { opacity: .5; cursor: wait; }
+      #status { margin: 16px 0; color: var(--muted); }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+      .meta { font-size: 13px; color: var(--muted); }
+      .anchor { border-left: 3px solid var(--line); padding-left: 10px; margin: 8px 0; color: var(--muted); }
+      .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 13px; color: #fff; }
+      .addressed { background: var(--ok); } .partial { background: var(--part); }
+      .not_addressed { background: var(--bad); } .needs_discussion { background: var(--ask); }
+      @media (max-width: 640px) { form { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>comment-check</h1>
+      <p class="lede">Were the reviewers' comments actually addressed? Upload the commented version and the revised one.</p>
+
+      <form id="form">
+        <label>Old version (with comments) <input type="file" name="old" accept=".docx" required /></label>
+        <label>New version <input type="file" name="new" accept=".docx" required /></label>
+        <button type="submit">Check</button>
+      </form>
+
+      <div id="status"></div>
+      <section id="results"></section>
+    </main>
+
+    <script>
+      const form = document.getElementById("form");
+      const statusEl = document.getElementById("status");
+      const results = document.getElementById("results");
+      const LABELS = { addressed: "Addressed", partial: "Partially", not_addressed: "Not addressed", needs_discussion: "Needs discussion" };
+
+      const el = (tag, cls, text) => {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text) node.textContent = text;
+        return node;
+      };
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const button = form.querySelector("button");
+        button.disabled = true;
+        statusEl.textContent = "Checking…";
+        results.replaceChildren();
+        try {
+          const res = await fetch("/api/check", { method: "POST", body: new FormData(form) });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error);
+          const byId = Object.fromEntries(data.comments.map((c) => [c.id, c]));
+          statusEl.textContent = `${data.verdicts.length} comments checked.`;
+          for (const v of data.verdicts) {
+            const c = byId[v.commentId] ?? {};
+            const card = el("article", "card");
+            card.append(
+              el("span", `badge ${v.status}`, LABELS[v.status] ?? v.status),
+              el("p", "meta", `${c.author ?? "Unknown"} commented:`),
+              el("p", null, c.text),
+              el("p", "anchor", c.anchorText || "(no anchored text)"),
+              el("p", null, v.reason),
+            );
+            if (v.evidence) card.append(el("p", "anchor", `Evidence: ${v.evidence}`));
+            results.append(card);
+          }
+        } catch (err) {
+          statusEl.textContent = `Error: ${err.message}`;
+        } finally {
+          button.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
