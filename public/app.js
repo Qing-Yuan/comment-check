@@ -284,12 +284,33 @@ function anchorAll({ rebuild = false } = {}) {
   syncResolvedStyle();
 }
 
-// A resolved comment's yellow paragraph mark stays in the document but is not drawn.
+// A comment's paragraph mark is coloured like its verdict: red when not addressed, yellow when partly
+// addressed (other open comments and mistakes keep the default yellow). The shades come from the verdict's
+// own dot colour, so they follow light and dark mode. Percentages: resting, hover/active, flash.
+const MARK_MIX = { "hl-open": 24, "hl-hover": 42, "hl-flash": 58 };
+const markColours = (status, level) => {
+  const dot = `var(--${status}-dot)`;
+  const fill = `color-mix(in oklch, ${dot} ${MARK_MIX[level]}%, transparent)`;
+  return { fill, line: dot };
+};
+const statusOfKey = (key) => {
+  if (key[0] !== "c") return null;
+  const status = data.verdicts.find((v) => v.commentId === key.slice(2))?.status;
+  return status === "not_addressed" || status === "partial" ? status : null;
+};
+
+// A resolved comment's paragraph mark stays in the document but is not drawn.
 const resolvedStyle = document.head.appendChild(document.createElement("style"));
 function syncResolvedStyle() {
+  const sel = (v) => `[data-cid="${CSS.escape(v.commentId)}"]`;
   resolvedStyle.textContent = data.verdicts
-    .filter((v) => !isOpen(v))
-    .map((v) => `#editor [data-cid="${CSS.escape(v.commentId)}"] { background: none; border-bottom: 0; }`)
+    .map((v) => {
+      if (!isOpen(v)) return `#editor ${sel(v)} { background: none; border-bottom: 0; }`;
+      const status = statusOfKey(`c:${v.commentId}`);
+      if (!status) return "";
+      const { fill, line } = markColours(status, "hl-open");
+      return `#editor ${sel(v)}, #origEditor ${sel(v)} { background: ${fill}; border-bottom-color: ${line}; }`;
+    })
     .join("\n");
 }
 
@@ -430,6 +451,11 @@ const paint = (keys, colour) =>
   [...keys]
     .map((key) => {
       const sel = markSelector(key);
+      const status = statusOfKey(key);
+      if (status) {
+        const { fill, line } = markColours(status, colour);
+        return `#editor ${sel}, #origEditor ${sel} { background: ${fill}; outline: 2px solid ${line}; outline-offset: 1px; border-radius: 2px; }`;
+      }
       const token = `--${colour}-${key[0] === "c" ? "open" : "done"}`;
       return `#editor ${sel}, #origEditor ${sel} { background: var(${token}); outline: 2px solid var(${token}-line); outline-offset: 1px; border-radius: 2px; }`;
     })
