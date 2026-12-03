@@ -369,7 +369,9 @@ function place() {
   for (const card of cards) card.style.position = "absolute";
   // The active card is never taller than the room below the sticky toolbar (see .mcard.active). Set before
   // measuring, so its height below is the capped one.
-  margin.style.setProperty("--active-max", `${Math.max(160, viewport - offset - 12)}px`);
+  // Room is also kept for the "earlier comments" pill, which sticks just below the toolbar.
+  margin.style.setProperty("--active-max", `${Math.max(160, viewport - offset - PILL_ROOM - 12)}px`);
+  margin.parentElement.style.setProperty("--pill-top", `${offset - 6}px`);
   const top = margin.getBoundingClientRect().top;
   const measured = cards.map((card) => ({ card, at: anchors.get(card)?.getBoundingClientRect().top, height: card.offsetHeight }));
   // The active card (the one the author is working on) sits exactly level with its text, the others stack
@@ -404,6 +406,10 @@ function stickyOffset() {
 // The toolbar's height, kept up to date by an observer (its callback runs after layout, so reading offsetHeight there
 // is free). place() runs on every editor update and must not force a layout just to learn this number.
 let toolbarHeight = 0;
+// The pill sticks just below the toolbar, so it can be reached however far down the page the active card is;
+// a card brought into view starts below it, never under it.
+const PILL_ROOM = 34;
+const revealOffset = () => stickyOffset() + ($("margin").parentElement.querySelector(":scope > .more-above") ? PILL_ROOM : 0);
 new ResizeObserver(() => {
   const height = $("toolbar").offsetHeight;
   if (height === toolbarHeight) return;
@@ -431,7 +437,7 @@ function revealActive() {
   const anchor = card?._anchor();
   if (!anchor) return;
   if ($("margin").classList.contains("flow")) return anchor.scrollIntoView({ block: "center", behavior: "smooth" });
-  const offset = stickyOffset();
+  const offset = revealOffset();
   const at = anchor.getBoundingClientRect().top;
   if (at < offset || at + card.offsetHeight > window.innerHeight - 12) window.scrollBy({ top: at - offset, behavior: "smooth" });
 }
