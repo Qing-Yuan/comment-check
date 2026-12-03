@@ -4,6 +4,7 @@ import { Editor, Mark, mergeAttributes } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import { stackCards } from "./stack.js";
+import { describeEdit, fitReplacement } from "./edit.js";
 import { findIssues } from "/checks.js"; // the same code checks the server runs, here live while the author types
 
 const $ = (id) => document.getElementById(id);
@@ -577,7 +578,7 @@ function renderSide() {
       // The advice, then the exact wording that "Use suggested edit" would put in the document.
       const box = el("div", "suggestion");
       box.append(el("p", null, `Suggested edit: ${v.suggestion}`));
-      if (v.edit) box.append(el("p", null, `E.g. ${v.edit.replace}`));
+      if (v.edit) box.append(el("p", null, describeEdit(v.edit)));
       why.append(box);
     }
     if (open && v.evidence) why.append(el("p", "anchor", `In the new version: ${v.evidence}`));
@@ -741,7 +742,8 @@ function commentBlock(cid) {
 // "Use suggested edit": put the suggested wording into the document, green like any text that addresses a
 // comment, and count the comment as addressed (a re-check will confirm). Returns a message if it can't.
 function applyEdit(v) {
-  const { find, replace } = v.edit;
+  const { find } = v.edit;
+  let { replace } = v.edit;
   const cid = v.commentId;
   const { docEvidence } = editor.schema.marks;
   const block = commentBlock(cid) ?? blockFor(v.newParagraphIndex, blocks());
@@ -754,14 +756,21 @@ function applyEdit(v) {
     if (!target) for (const other of blocks()) if ((target = other.size ? findRange(other, find) : null)) break;
     if (!target) return "The text to change is no longer in the document.";
     from = target[0];
+    // Fit the wording to the punctuation around it (no "fencing.." when both end the sentence); it may come out
+    // empty, when the edit removes the phrase.
+    const { doc } = editor.state;
+    const blockOf = (pos) => { const $p = doc.resolve(pos); return [$p.start(), $p.end()]; };
+    const [start, end] = blockOf(target[0]);
+    replace = fitReplacement(replace, doc.textBetween(Math.max(start, target[0] - 1), target[0]), doc.textBetween(target[1], Math.min(end, target[1] + 1)));
     // The reviewer's comment stays on the text they commented on, even if the edit lands in another paragraph.
-    tr.insertText(replace, target[0], target[1]);
+    if (replace) tr.insertText(replace, target[0], target[1]);
+    else tr.delete(target[0], target[1]);
   } else {
     const after = block.pos + block.size + 2; // just past the paragraph
     tr.insert(after, editor.schema.nodes.paragraph.create(null, editor.schema.text(replace)));
     from = after + 1;
   }
-  tr.addMark(from, from + replace.length, docEvidence.create({ cid }));
+  if (replace) tr.addMark(from, from + replace.length, docEvidence.create({ cid }));
   editor.view.dispatch(tr);
 
   const blanks = [...new Set(replace.match(/\$[A-Z]\b|\[[^\]]+\]/g) ?? [])];
@@ -863,7 +872,7 @@ function openComments() {
     // After a hand-picked verdict the reason is still the checker's, written for its own verdict: say so.
     const reply = [overrides.get(v.commentId) === v.status ? `${label} (verdict set by the author). The checker's note: ${v.reason}` : `${label}: ${v.reason}`];
     if (isOpen(v) && v.suggestion) reply.push(`Suggested edit: ${v.suggestion}`);
-    if (isOpen(v) && v.edit) reply.push(`E.g. ${v.edit.replace}`);
+    if (isOpen(v) && v.edit) reply.push(describeEdit(v.edit));
     return { id: v.commentId, author: c.author, date: c.date, text: c.text, replyText: reply.join("\n"), authorReply: replies.get(v.commentId) };
   });
 }

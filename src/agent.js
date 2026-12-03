@@ -224,7 +224,9 @@ export function normalise(comment, args, { oldDoc, newDoc }) {
   // A one-click edit, only when the quoted text to replace really exists in the new version.
   const find = String(args.edit_find ?? "");
   const replace = String(args.edit_replace ?? "").trim();
-  const edit = args.status !== "addressed" && replace && (!find || findEvidence(find, newDoc) >= 0) ? { find, replace } : null;
+  // With a phrase to replace, a replacement of only punctuation removes it (public/edit.js); a new paragraph needs words.
+  const usable = find ? findEvidence(find, newDoc) >= 0 && replace : /[^\s.,;:!?]/.test(replace);
+  const edit = args.status !== "addressed" && usable ? { find, replace } : null;
   return {
     commentId: comment.id,
     status: args.status,
