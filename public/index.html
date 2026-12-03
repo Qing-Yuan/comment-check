@@ -199,12 +199,12 @@
         .margin { overflow: clip; overflow-clip-margin: 16px; }
         .mcard.active { max-height: var(--active-max, calc(100vh - 88px)); overflow-y: auto; overscroll-behavior: contain; z-index: 1; }
       }
-      .more-above:active:not(:disabled) { transform: translateX(-50%) translateY(1px); }
       /* The pill lives in the aside, above the clipped column, so it never covers a card. It sits just over the
-         column's top edge (28px tall + 6px gap); on wide screens the toolbar leaves 28px more room for it. */
+         column's top edge (28px tall + 6px gap, taking no room of its own); on wide screens the toolbar leaves
+         28px more room for it. It sticks below the toolbar as the page scrolls, so it can always be reached. */
       .workspace aside { position: relative; }
       @media (min-width: 1001px) { #toolbar { margin-bottom: calc(var(--s3) + 28px); } }
-      .more-above { position: absolute; top: -34px; left: 50%; transform: translateX(-50%); z-index: 2; min-height: 28px; padding: 0 var(--s3); border-radius: 99px; font-size: 0.8125rem; box-shadow: var(--shadow-sm); white-space: nowrap; }
+      .more-above { position: sticky; top: var(--pill-top, 56px); display: block; width: max-content; height: 28px; margin: -34px auto 6px; z-index: 2; min-height: 28px; padding: 0 var(--s3); border-radius: 99px; font-size: 0.8125rem; box-shadow: var(--shadow-sm); white-space: nowrap; }
       .margin > p { margin: 0; padding: var(--s3); border: 1px dashed var(--line-strong); border-radius: var(--r); text-align: center; }
 
       @media (max-width: 700px) { #form { grid-template-columns: 1fr; } .paper { padding: 28px 20px; } .bar { align-items: stretch; } }
