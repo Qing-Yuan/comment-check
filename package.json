@@ -10,6 +10,7 @@
     "samples": "node scripts/make-samples.js",
     "importmap": "node scripts/make-importmap.js",
     "eval": "node --env-file-if-exists=.env evals/run.js",
+    "test": "node --test test/",
     "eval:baseline": "node evals/run.js --baseline"
   },
   "engines": {

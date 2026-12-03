@@ -82,5 +82,10 @@ app.post("/api/docx", express.json({ limit: "20mb" }), async (req, res) => {
   }
 });
 
-const port = process.env.PORT ?? 3000;
-app.listen(port, () => console.log(`comment-check running at http://localhost:${port}`));
+export { app };
+
+// Listen only when started directly (npm run dev/start), so tests can import the app and listen on their own port.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const port = process.env.PORT ?? 3000;
+  app.listen(port, () => console.log(`comment-check running at http://localhost:${port}`));
+}

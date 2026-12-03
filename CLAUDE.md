@@ -23,3 +23,4 @@ See PLAN.md for the product brief. Two people work on this repo in parallel.
 - `npm run dev`: start at http://localhost:3000
 - `npm run samples`: regenerate the sample .docx pairs in `evals/cases/`
 - `npm run eval`: score the engine against `evals/cases/`
+- `npm test`: unit tests (`test/`): the .docx writer, the static-file path guard, the Windows `claude` shim lookup

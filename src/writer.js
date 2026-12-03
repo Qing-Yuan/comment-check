@@ -38,7 +38,6 @@ export async function writeDocx(doc, comments = []) {
   const first = new Map();
   const last = new Map();
   (function scan(node) {
-    if (node.type === "codeBlock") return; // written without inline(), so never an anchor
     for (const cid of cidsOf(node)) {
       if (!first.has(cid)) first.set(cid, node);
       last.set(cid, node);
@@ -46,7 +45,9 @@ export async function writeDocx(doc, comments = []) {
     for (const child of node.content ?? []) scan(child);
   })(doc);
   // Open comments whose text is gone are kept as point comments at the start of the document, not dropped.
-  let unanchored = [...byCid.keys()].filter((cid) => !first.has(cid));
+  // `lost` is fixed here; `unplaced` is the queue of them still to be written into a paragraph.
+  const lost = new Set([...byCid.keys()].filter((cid) => !first.has(cid)));
+  let unplaced = [...lost];
 
   function runsFor(node) {
     const marks = node.marks ?? [];
@@ -58,23 +59,42 @@ export async function writeDocx(doc, comments = []) {
     return link?.attrs?.href ? new ExternalHyperlink({ link: link.attrs.href, children: [new TextRun({ ...opts, style: "Hyperlink" })] }) : run;
   }
 
-  // Inline content of a textblock, opening each comment's range at its first anchor node and closing it at its last.
+  const open = (out, cid) => { used.add(cid); for (const id of byCid.get(cid).ids) out.push(new CommentRangeStart(id)); };
+  const close = (out, cid) => { for (const id of byCid.get(cid).ids) out.push(new CommentRangeEnd(id), new TextRun({ children: [new CommentReference(id)] })); };
+  // A comment's range opens at its first anchor node and closes at its last, whichever paragraph each is in.
+  const openAt = (out, node) => { for (const cid of cidsOf(node)) if (first.get(cid) === node) open(out, cid); };
+  const closeAt = (out, node) => { for (const cid of cidsOf(node)) if (last.get(cid) === node) close(out, cid); };
+  const placeLost = (out) => { for (const cid of unplaced) { open(out, cid); close(out, cid); } unplaced = []; };
+
+  // Inline content of a textblock.
   function inline(content = []) {
     const out = [];
-    const open = (cid) => { used.add(cid); for (const id of byCid.get(cid).ids) out.push(new CommentRangeStart(id)); };
-    const close = (cid) => { for (const id of byCid.get(cid).ids) out.push(new CommentRangeEnd(id), new TextRun({ children: [new CommentReference(id)] })); };
-    for (const cid of unanchored) { open(cid); close(cid); }
-    unanchored = [];
+    placeLost(out);
     for (const node of content) {
-      const cids = cidsOf(node);
-      for (const cid of cids) if (first.get(cid) === node) open(cid);
+      openAt(out, node);
       if (node.type === "text") out.push(runsFor(node));
       else if (node.type === "hardBreak") out.push(new TextRun({ break: 1 }));
-      for (const cid of cids) if (last.get(cid) === node) close(cid);
+      closeAt(out, node);
     }
     return out;
   }
-  const lost = new Set(unanchored);
+
+  // A code block is one paragraph per line, in a monospace font. Comment anchors work as in any other text.
+  function codeLines(node) {
+    const paragraphs = [];
+    let line = [];
+    placeLost(line);
+    for (const child of node.content ?? []) {
+      openAt(line, child);
+      (child.text ?? "").split("\n").forEach((part, i) => {
+        if (i) { paragraphs.push(new Paragraph({ children: line })); line = []; }
+        line.push(new TextRun({ text: part, font: "Courier New" }));
+      });
+      closeAt(line, child);
+    }
+    paragraphs.push(new Paragraph({ children: line }));
+    return paragraphs;
+  }
 
   const cellBlocks = (cell) => {
     const blocks = (cell.content ?? []).flatMap((n) => block(n, {}));
@@ -88,7 +108,7 @@ export async function writeDocx(doc, comments = []) {
       case "heading":
         return [new Paragraph({ heading: HEADINGS[node.attrs?.level] ?? HeadingLevel.HEADING_1, children: inline(node.content) })];
       case "codeBlock":
-        return (node.content?.[0]?.text ?? "").split("\n").map((line) => new Paragraph({ children: [new TextRun({ text: line, font: "Courier New" })] }));
+        return codeLines(node);
       case "blockquote":
         return (node.content ?? []).flatMap((n) => block(n, { ...ctx, indent: { left: 720 } }));
       case "horizontalRule":
@@ -120,7 +140,7 @@ export async function writeDocx(doc, comments = []) {
   }
 
   const children = (doc.content ?? []).flatMap((n) => block(n));
-  if (unanchored.length) children.unshift(new Paragraph({ children: inline([]) })); // no paragraph to put them on
+  if (unplaced.length) children.unshift(new Paragraph({ children: inline([]) })); // no paragraph to put them on
   const attached = [...byCid].filter(([cid]) => used.has(cid));
   const LOST_NOTE = "(The text this comment was attached to is no longer in the document.)";
 

@@ -37,6 +37,7 @@ Some mistakes are found by code instead of by the model, in `src/checks.js`, bec
 | `OPENCODE_API_KEY` | empty | Key for the app's own agent (see above) |
 | `LLM_BASE_URL`, `LLM_MODEL` | OpenCode Go, `deepseek-v4.1-flash` | Model endpoint for the agent |
 | `CLAUDE_CLI_MODEL` | Claude Code's default | Model for the local stopgap, for example `haiku` |
+| `CLAUDE_BIN` | looked up automatically | Path to `claude` (or its `cli.js`) if the app can't find Claude Code, mainly on Windows |
 | `COMMENT_CHECK_OFFLINE` | unset | `1` forces the word-matching baseline (used by `npm run eval:baseline`) |
 | `PORT` | `3000` | Server port |
 

@@ -67,8 +67,9 @@ const openIssues = () =>
         !(i.sumText && data.verdicts.some((v) => isOpen(v) && `${v.reason} ${v.suggestion}`.includes(i.sumText))),
     );
 
-// A short, stable id for a mistake: the same mistake in the same paragraph text keeps its key when other
-// mistakes appear or go away (an array index would shift and move highlights onto the wrong paragraph).
+// A short, stable id for a mistake: it depends on the mistake's message, not on the paragraph's text, so it
+// survives typing in the flagged paragraph (the card is not rebuilt on every pause). Identical messages are
+// told apart by order. Where a mistake sits is tracked separately (see `signature` and anchorAll).
 const hash = (s) => {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
@@ -76,19 +77,24 @@ const hash = (s) => {
 };
 
 // Run the code checks over what is in the editor now, with positions from the current document.
-// Returns true when the set of mistakes (or the paragraphs they are in) changed.
+// Returns true when the set of mistakes (or the paragraphs they are in) changed. Editor documents are
+// immutable, so unchanged text since the last run (same document, same result list) costs nothing.
+const signature = (issues) => (issues ?? []).map((i) => `${i.key}@${i.paragraphIndex}`).join();
+let refreshed = { doc: null, issues: null };
 function refreshIssues() {
+  const doc = editor.state.doc;
+  if (refreshed.doc === doc && refreshed.issues === data.issues) return false;
   const list = blocks();
-  const before = (data.issues ?? []).map((i) => i.key).join();
+  const before = signature(data.issues);
   const seen = new Map();
   data.issues = findIssues(list.map((b, index) => ({ index, text: b.text }))).map((issue) => {
-    const block = list[issue.paragraphIndex];
-    const base = hash(`${issue.message}\u0000${block?.text ?? ""}`);
+    const base = hash(issue.message);
     const nth = seen.get(base) ?? 0;
     seen.set(base, nth + 1);
-    return { ...issue, block, key: `${base}-${nth}` };
+    return { ...issue, block: list[issue.paragraphIndex], key: `${base}-${nth}` };
   });
-  return data.issues.map((i) => i.key).join() !== before;
+  refreshed = { doc, issues: data.issues };
+  return signature(data.issues) !== before;
 }
 
 let issueTimer = null;
@@ -96,7 +102,7 @@ function scheduleIssues() {
   clearTimeout(issueTimer);
   issueTimer = setTimeout(() => {
     if (!data || !refreshIssues()) return;
-    anchorAll();
+    anchorAll(); // its own refreshIssues finds nothing new to do
     renderSummary();
     if (tab === "revised") renderSide();
   }, 350);
@@ -238,11 +244,18 @@ function anchorAll({ rebuild = false } = {}) {
     ...data.verdicts.filter((v) => !isOpen(v)).map((v) => `e:${v.commentId}`),
     ...openIssues().map(({ key }) => `c:issue-${key}`),
   ]);
+  // A mistake's mark must sit in the paragraph it is in now (the same mistake can move to another paragraph).
+  const issueBlock = new Map(openIssues().map(({ issue, key }) => [`c:issue-${key}`, issue.block]));
+  const misplaced = (k, pos) => {
+    const b = issueBlock.get(k);
+    return k.startsWith("c:issue-") && b && !(pos > b.pos && pos <= b.pos + b.size);
+  };
   const have = new Set();
   tr.doc.descendants((node, pos) => {
     for (const m of node.marks) {
       if (m.type !== docComment && m.type !== docEvidence) continue;
-      if (wanted.has(keyOf(m))) have.add(keyOf(m));
+      const k = keyOf(m);
+      if (wanted.has(k) && !misplaced(k, pos)) have.add(k);
       else tr.removeMark(pos, pos + node.nodeSize, m);
     }
   });
@@ -554,8 +567,8 @@ function renderSummary() {
     if (!isOpen(v)) tally[a].done++;
   }
   $("byReviewer").textContent = Object.entries(tally).map(([a, t]) => `${a}: ${t.done} of ${t.total} addressed`).join(" · ");
-  const n = data.verdicts.filter(isOpen).length;
-  $("download").textContent = `Download .docx${n ? ` with ${n} open comment${n === 1 ? "" : "s"}` : ""}`;
+  const n = openComments().length; // exactly what the download will contain
+  $("download").textContent = `Download .docx${n ? ` with ${n} comment${n === 1 ? "" : "s"}` : ""}`;
 }
 
 // The author's justifications, by comment id; sent with a re-check and put in the download.
@@ -586,7 +599,7 @@ function commentBlock(cid) {
 function applyEdit(v) {
   const { find, replace } = v.edit;
   const cid = v.commentId;
-  const { docComment, docEvidence } = editor.schema.marks;
+  const { docEvidence } = editor.schema.marks;
   const block = commentBlock(cid) ?? blockFor(v.newParagraphIndex, blocks());
   if (!block) return "The text this comment was attached to is no longer in the document.";
   const tr = editor.state.tr;
@@ -597,11 +610,8 @@ function applyEdit(v) {
     if (!target) for (const other of blocks()) if ((target = other.size ? findRange(other, find) : null)) break;
     if (!target) return "The text to change is no longer in the document.";
     from = target[0];
+    // The reviewer's comment stays on the text they commented on, even if the edit lands in another paragraph.
     tr.insertText(replace, target[0], target[1]);
-    const $from = tr.doc.resolve(from);
-    // Move the anchor to the paragraph that was edited (it may not be the comment's own): one anchor per comment.
-    tr.removeMark(0, tr.doc.content.size, docComment.create({ cid }));
-    tr.addMark($from.before() + 1, $from.before() + $from.parent.nodeSize - 1, docComment.create({ cid }));
   } else {
     const after = block.pos + block.size + 2; // just past the paragraph
     tr.insert(after, editor.schema.nodes.paragraph.create(null, editor.schema.text(replace)));
@@ -754,8 +764,7 @@ function showResult(first) {
     drafts.clear();
     replyEditing.clear();
   }
-  refreshIssues(); // from the editor's text, so they match what the author sees and types
-  anchorAll({ rebuild: true });
+  anchorAll({ rebuild: true }); // also refreshes the mistakes from the editor's text, so they match what the author sees
   renderSummary();
   showTab("revised");
 }

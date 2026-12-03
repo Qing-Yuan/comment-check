@@ -2,7 +2,7 @@
 // whatever Claude login it already has. Used only when there is no OPENCODE_API_KEY. It is a single
 // call with both documents in the prompt and no tools, not the agent loop in agent.js.
 import { execFile, spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
@@ -13,10 +13,23 @@ import { locateParagraph } from "./text.js";
 
 const TIMEOUT_MS = 5 * 60_000;
 
+// What an npm `claude.cmd` shim runs: it mentions "%dp0%\\node.exe" first and the script last, so take the last
+// quoted path under %dp0%. Returns a path relative to the shim's folder, or null.
+export const shimTarget = (text) => [...text.matchAll(/"%~?dp0%?\\([^"]+\.(?:js|exe))"/gi)].at(-1)?.[1] ?? null;
+
+// Where a global npm install puts Claude Code, relative to its shim, for when the shim's text isn't recognised.
+const PACKAGE_ENTRIES = ["node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe", "node_modules\\@anthropic-ai\\claude-code\\cli.js"];
+
+const exists = (path) => access(path).then(() => true, () => false);
+const entry = (path) => (/\.exe$/i.test(path) ? { file: path, pre: [] } : { file: process.execPath, pre: [path] });
+
 // How to start Claude Code: { file, pre } where pre are arguments that go before ours.
+// CLAUDE_BIN overrides the lookup (a path to claude, claude.exe or its cli.js).
 // On Windows, Node can't spawn an npm `claude.cmd` shim without a shell, and a shell would mangle our long,
-// multi-line arguments. So we find claude.exe, or read the shim to find what it runs and start that directly.
+// multi-line arguments. So we find claude.exe, or work out what the shim runs and start that directly.
 async function resolveClaude() {
+  const forced = process.env.CLAUDE_BIN?.trim();
+  if (forced) return /\.js$/i.test(forced) ? entry(forced) : { file: forced, pre: [] };
   if (process.platform !== "win32") return { file: "claude", pre: [] };
   let found = [];
   try {
@@ -27,11 +40,9 @@ async function resolveClaude() {
   const exe = found.find((p) => /\.exe$/i.test(p));
   if (exe) return { file: exe, pre: [] };
   for (const shim of found.filter((p) => /\.cmd$/i.test(p))) {
-    // An npm shim mentions "%dp0%\node.exe" first and the script it runs last: take the last path.
-    const target = [...(await readFile(shim, "utf8")).matchAll(/"%~?dp0%?\\([^"]+\.(?:js|exe))"/gi)].at(-1)?.[1];
-    if (!target) continue;
-    const path = join(dirname(shim), target);
-    return /\.exe$/i.test(path) ? { file: path, pre: [] } : { file: process.execPath, pre: [path] };
+    const target = shimTarget(await readFile(shim, "utf8").catch(() => ""));
+    const candidates = [...(target ? [target] : []), ...PACKAGE_ENTRIES].map((t) => join(dirname(shim), t));
+    for (const path of candidates) if (await exists(path)) return entry(path);
   }
   return null;
 }
