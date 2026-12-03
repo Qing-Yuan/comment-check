@@ -15,6 +15,7 @@ let haveSuggestion = 0;
 let haveEdit = 0;
 let unjudged = 0;
 let mode = "";
+let seconds = 0; // time spent in check(), to compare engines
 
 for (const entry of await readdir(casesDir, { withFileTypes: true })) {
   if (!entry.isDirectory()) continue;
@@ -25,7 +26,9 @@ for (const entry of await readdir(casesDir, { withFileTypes: true })) {
     readFile(new URL("expected.json", dir), "utf8").then(JSON.parse),
   ]);
 
+  const started = Date.now();
   const result = await check(oldDocx, newDocx);
+  seconds += (Date.now() - started) / 1000;
   mode = result.mode;
   const { verdicts } = result;
   for (const v of verdicts) {
@@ -45,4 +48,5 @@ if (unjudged) {
   console.log(`NOT JUDGED: ${unjudged} comment(s) got no verdict from the engine`);
   process.exitCode = 1;
 }
+console.log(`Time in check(): ${seconds.toFixed(1)} s`);
 console.log(`Accuracy: ${correct}/${total} (${total ? Math.round((100 * correct) / total) : 0}%)`);

@@ -20,15 +20,15 @@ export const STATUSES = ["addressed", "partial", "not_addressed", "needs_discuss
  *   newParagraphIndex: paragraph of the NEW version where the response is, or where one belongs
  * @typedef {{ paragraphIndex: number, sumText?: string, message: string, suggestion: string }} Issue
  *   a mistake in the new version itself, computed by code (src/checks.js): amounts that do not add up to the stated
- *   total, or placeholders ($X, [amount], TBD) never replaced. sumText, for the first kind, is the correct sum, so
+ *   total, or placeholders ($X, [amount], [registration closing date], TBD) never replaced. sumText, for the first kind, is the correct sum, so
  *   the UI can tell when a comment card already explains the mistake
  *
  * @param {Buffer} oldDocx  earlier version, containing the reviewers' comments
  * @param {Buffer} newDocx  revised version
  * @param {{ replies?: Record<string, string> }} [options]  replies: the author's justification per comment id, to be weighed by the judge
  * @returns {Promise<{ comments: Comment[], verdicts: Verdict[], issues: Issue[], newParagraphs: {index:number,style:string,text:string}[],
- *                     mode: "agent" | "claude-cli" | "offline" }>}
- *   mode "offline" is the word-matching baseline (COMMENT_CHECK_OFFLINE=1, evals only). "claude-cli" is the local stopgap used when there is no API key.
+ *                     mode: "agent" | "claude-cli" | "offline" | "jev" | "jev-hybrid" }>}
+ *   mode "offline" is the word-matching baseline (COMMENT_CHECK_OFFLINE=1, evals only). "claude-cli" is the local stopgap used when there is no API key. "jev" and "jev-hybrid" are the opt-in experiment (COMMENT_CHECK_ENGINE, src/jev.js): Jev decides the status; "jev" leaves evidence, suggestion and edit empty, "jev-hybrid" has the agent write them for comments that are not addressed.
  */
 const RETRIES = 2; // extra passes over comments the engine could not judge
 
@@ -43,6 +43,13 @@ export async function check(oldDocx, newDocx, { replies = {} } = {}) {
     // Explicit opt-in only (evals use it as the word-matching baseline). Never the default.
     judge = async (comments) => baselineCheck({ ...oldDoc, comments }, newDoc);
     mode = "offline";
+  } else if (process.env.COMMENT_CHECK_ENGINE === "jev" || process.env.COMMENT_CHECK_ENGINE === "jev-hybrid") {
+    // Experiment (src/jev.js): opt-in only, never the default.
+    if (!process.env.OPENCODE_API_KEY) throw new Error(`COMMENT_CHECK_ENGINE=${process.env.COMMENT_CHECK_ENGINE} needs OPENCODE_API_KEY (Jev is served by OpenCode Go).`);
+    const { jevCheck, jevHybridCheck } = await import("./jev.js");
+    mode = process.env.COMMENT_CHECK_ENGINE;
+    const run = mode === "jev" ? jevCheck : jevHybridCheck;
+    judge = (comments) => run({ ...oldDoc, comments }, newDoc, STATUSES, issues, replies);
   } else if (process.env.OPENCODE_API_KEY) {
     const { agentCheck } = await import("./agent.js");
     judge = (comments) => agentCheck({ ...oldDoc, comments }, newDoc, STATUSES, issues, replies);
