@@ -1,7 +1,9 @@
 // Light or dark: the reader's saved choice, otherwise the system's. Loaded in <head> without defer, so
 // data-theme is set before the first paint and the page never flashes the wrong colours.
-// Any button with data-theme-toggle switches between the two. A choice that differs from the system's is
-// remembered (and shared with other open tabs); choosing the system's own theme goes back to following it.
+// Any button with data-theme-toggle switches between the two. The choice is always remembered (and shared with
+// other open tabs), even when it matches the system's theme at that moment, so a later change of the system
+// setting does not override it. Until a choice is saved the page follows the system.
+// The tab icon follows the same choice: with none saved, favicon.svg follows the system by itself.
 (() => {
   const root = document.documentElement;
   const system = matchMedia("(prefers-color-scheme: dark)");
@@ -25,15 +27,16 @@
       button.setAttribute("aria-label", label);
       button.title = label;
     }
+    // A saved choice may differ from the system's, which the tab icon alone can't know: point it at that theme's file.
+    const icon = document.querySelector('link[rel="icon"]');
+    if (icon && (saved === "light" || saved === "dark")) icon.href = `/favicon-${saved}.svg`;
     if (instant) requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
   }
 
   function choose(theme) {
-    const systemTheme = system.matches ? "dark" : "light";
-    saved = theme === systemTheme ? null : theme;
+    saved = theme;
     try {
-      if (saved) localStorage.setItem("theme", saved);
-      else localStorage.removeItem("theme");
+      localStorage.setItem("theme", theme);
     } catch {}
     apply();
   }

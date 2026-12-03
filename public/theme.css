@@ -1,0 +1,93 @@
+/* Light and dark colours, shared by the app (index.html) and the landing page (landing.html).
+   Each page defines its own light tokens in :root; this file holds the dark values and the pieces both pages
+   use (toggle button, logo). Dark is chosen by theme.js through data-theme on <html>.
+   If theme.js does not run (blocked or failed), data-theme is never set and the second block below applies the same
+   values when the system is dark. The two token blocks must stay identical: test/theme.test.js checks it. */
+
+:root[data-theme="dark"] {
+  --bg: oklch(17% 0.012 255);
+  --surface: oklch(21.5% 0.013 255);
+  --panel: oklch(25.5% 0.014 255);
+  --line: oklch(32% 0.015 255);
+  --line-strong: oklch(44% 0.016 255);
+  --fg: oklch(93% 0.008 255);
+  --muted: oklch(72% 0.014 255);
+  --accent: oklch(70% 0.13 258);
+  --accent-ink: oklch(17% 0.03 258);
+  --accent-tint: oklch(29% 0.06 258);
+  --addressed-ink: oklch(83% 0.12 155); --addressed-tint: oklch(29% 0.055 155); --addressed-dot: oklch(68% 0.15 155);
+  --partial-ink: oklch(86% 0.11 85);    --partial-tint: oklch(31% 0.055 80);    --partial-dot: oklch(76% 0.15 80);
+  --not_addressed-ink: oklch(81% 0.1 27); --not_addressed-tint: oklch(29% 0.065 27); --not_addressed-dot: oklch(66% 0.19 27);
+  --needs_discussion-ink: oklch(83% 0.08 285); --needs_discussion-tint: oklch(29% 0.06 285); --needs_discussion-dot: oklch(68% 0.14 285);
+  --hl-open: oklch(38% 0.08 85);
+  --hl-done: oklch(34% 0.06 155);
+  --shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.4);
+  --shadow-md: 0 2px 4px oklch(0% 0 0 / 0.3), 0 14px 28px -14px oklch(0% 0 0 / 0.6);
+  --accent-hover: oklch(77% 0.12 258);
+  --accent-ring: oklch(70% 0.13 258 / 0.28);
+  --selection: oklch(42% 0.1 258);
+  --fg-soft: oklch(85% 0.01 255);
+  --notice-line: oklch(42% 0.08 258); --notice-ink: oklch(87% 0.06 258);
+  --alert-line: oklch(46% 0.1 27);
+  --paper: oklch(23% 0.012 255); --paper-ink: oklch(91% 0.008 255); --paper-rule: oklch(40% 0.014 255);
+  --hl-open-line: oklch(70% 0.14 80);
+  --hl-hover-open: oklch(43% 0.10 85); --hl-hover-open-line: oklch(82% 0.15 85);
+  --hl-flash-open: oklch(48% 0.12 85); --hl-flash-open-line: oklch(86% 0.15 85);
+  --hl-done-line: oklch(62% 0.12 155);
+  --hl-hover-done: oklch(40% 0.08 155); --hl-hover-done-line: oklch(76% 0.13 155);
+  --hl-flash-done: oklch(45% 0.10 155); --hl-flash-done-line: oklch(82% 0.13 155);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none' stroke='%23bbb' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: oklch(17% 0.012 255);
+    --surface: oklch(21.5% 0.013 255);
+    --panel: oklch(25.5% 0.014 255);
+    --line: oklch(32% 0.015 255);
+    --line-strong: oklch(44% 0.016 255);
+    --fg: oklch(93% 0.008 255);
+    --muted: oklch(72% 0.014 255);
+    --accent: oklch(70% 0.13 258);
+    --accent-ink: oklch(17% 0.03 258);
+    --accent-tint: oklch(29% 0.06 258);
+    --addressed-ink: oklch(83% 0.12 155); --addressed-tint: oklch(29% 0.055 155); --addressed-dot: oklch(68% 0.15 155);
+    --partial-ink: oklch(86% 0.11 85);    --partial-tint: oklch(31% 0.055 80);    --partial-dot: oklch(76% 0.15 80);
+    --not_addressed-ink: oklch(81% 0.1 27); --not_addressed-tint: oklch(29% 0.065 27); --not_addressed-dot: oklch(66% 0.19 27);
+    --needs_discussion-ink: oklch(83% 0.08 285); --needs_discussion-tint: oklch(29% 0.06 285); --needs_discussion-dot: oklch(68% 0.14 285);
+    --hl-open: oklch(38% 0.08 85);
+    --hl-done: oklch(34% 0.06 155);
+    --shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.4);
+    --shadow-md: 0 2px 4px oklch(0% 0 0 / 0.3), 0 14px 28px -14px oklch(0% 0 0 / 0.6);
+    --accent-hover: oklch(77% 0.12 258);
+    --accent-ring: oklch(70% 0.13 258 / 0.28);
+    --selection: oklch(42% 0.1 258);
+    --fg-soft: oklch(85% 0.01 255);
+    --notice-line: oklch(42% 0.08 258); --notice-ink: oklch(87% 0.06 258);
+    --alert-line: oklch(46% 0.1 27);
+    --paper: oklch(23% 0.012 255); --paper-ink: oklch(91% 0.008 255); --paper-rule: oklch(40% 0.014 255);
+    --hl-open-line: oklch(70% 0.14 80);
+    --hl-hover-open: oklch(43% 0.10 85); --hl-hover-open-line: oklch(82% 0.15 85);
+    --hl-flash-open: oklch(48% 0.12 85); --hl-flash-open-line: oklch(86% 0.15 85);
+    --hl-done-line: oklch(62% 0.12 155);
+    --hl-hover-done: oklch(40% 0.08 155); --hl-hover-done-line: oklch(76% 0.13 155);
+    --hl-flash-done: oklch(45% 0.10 155); --hl-flash-done-line: oklch(82% 0.13 155);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none' stroke='%23bbb' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+    color-scheme: dark;
+  }
+  :root:not([data-theme]) .logo { background-image: url("/logo-dark.svg"); }
+}
+
+/* Theme toggle: a moon in light mode, a sun in dark mode. */
+.theme-toggle { display: inline-grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.theme-toggle:hover:not(:disabled) { background: var(--panel); border-color: var(--line-strong); }
+.theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme="dark"] .i-moon, :root:not([data-theme="dark"]) .i-sun { display: none; }
+
+/* The logo, drawn as a background so only the version for the current theme is downloaded.
+   Size it with --size on the element. */
+.logo { display: block; flex: none; width: var(--size, 36px); height: var(--size, 36px); background: url("/logo.svg") center / contain no-repeat; }
+:root[data-theme="dark"] .logo { background-image: url("/logo-dark.svg"); }
+
+/* Set by theme.js for the moment of a switch, so everything changes colour at once. */
+.theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
