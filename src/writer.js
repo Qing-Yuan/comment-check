@@ -31,6 +31,23 @@ export async function writeDocx(doc, comments = []) {
   const used = new Set(); // cids that actually have an anchor left in the edited text
   let listInstance = 0;
 
+  // Each Word comment id may have exactly one range in the file, so a comment's range opens at the first
+  // text node carrying its mark and closes at the last, even when the mark spans several paragraphs or is
+  // interrupted (a split paragraph, pasted text, an edit applied elsewhere).
+  const cidsOf = (node) => (node.marks ?? []).filter((m) => m.type === "docComment" && byCid.has(String(m.attrs?.cid))).map((m) => String(m.attrs.cid));
+  const first = new Map();
+  const last = new Map();
+  (function scan(node) {
+    if (node.type === "codeBlock") return; // written without inline(), so never an anchor
+    for (const cid of cidsOf(node)) {
+      if (!first.has(cid)) first.set(cid, node);
+      last.set(cid, node);
+    }
+    for (const child of node.content ?? []) scan(child);
+  })(doc);
+  // Open comments whose text is gone are kept as point comments at the start of the document, not dropped.
+  let unanchored = [...byCid.keys()].filter((cid) => !first.has(cid));
+
   function runsFor(node) {
     const marks = node.marks ?? [];
     const opts = { text: node.text, bold: marks.some((m) => m.type === "bold"), italics: marks.some((m) => m.type === "italic"),
@@ -41,22 +58,23 @@ export async function writeDocx(doc, comments = []) {
     return link?.attrs?.href ? new ExternalHyperlink({ link: link.attrs.href, children: [new TextRun({ ...opts, style: "Hyperlink" })] }) : run;
   }
 
-  // Inline content of a textblock, with comment ranges opened and closed as the anchor marks come and go.
+  // Inline content of a textblock, opening each comment's range at its first anchor node and closing it at its last.
   function inline(content = []) {
     const out = [];
-    let open = new Set();
+    const open = (cid) => { used.add(cid); for (const id of byCid.get(cid).ids) out.push(new CommentRangeStart(id)); };
     const close = (cid) => { for (const id of byCid.get(cid).ids) out.push(new CommentRangeEnd(id), new TextRun({ children: [new CommentReference(id)] })); };
+    for (const cid of unanchored) { open(cid); close(cid); }
+    unanchored = [];
     for (const node of content) {
-      const here = new Set((node.marks ?? []).filter((m) => m.type === "docComment" && byCid.has(String(m.attrs?.cid))).map((m) => String(m.attrs.cid)));
-      for (const cid of open) if (!here.has(cid)) close(cid);
-      for (const cid of here) if (!open.has(cid)) { used.add(cid); for (const id of byCid.get(cid).ids) out.push(new CommentRangeStart(id)); }
-      open = here;
+      const cids = cidsOf(node);
+      for (const cid of cids) if (first.get(cid) === node) open(cid);
       if (node.type === "text") out.push(runsFor(node));
       else if (node.type === "hardBreak") out.push(new TextRun({ break: 1 }));
+      for (const cid of cids) if (last.get(cid) === node) close(cid);
     }
-    for (const cid of open) close(cid);
     return out;
   }
+  const lost = new Set(unanchored);
 
   const cellBlocks = (cell) => {
     const blocks = (cell.content ?? []).flatMap((n) => block(n, {}));
@@ -102,15 +120,18 @@ export async function writeDocx(doc, comments = []) {
   }
 
   const children = (doc.content ?? []).flatMap((n) => block(n));
+  if (unanchored.length) children.unshift(new Paragraph({ children: inline([]) })); // no paragraph to put them on
   const attached = [...byCid].filter(([cid]) => used.has(cid));
+  const LOST_NOTE = "(The text this comment was attached to is no longer in the document.)";
 
   const document = new Document({
     comments: {
-      children: attached.flatMap(([, { c, ids }]) => {
+      children: attached.flatMap(([cid, { c, ids }]) => {
         const paragraphs = (text) => String(text).split("\n").map((t) => new Paragraph({ children: [new TextRun(t)] }));
+        const reply = lost.has(cid) ? `${c.replyText}\n${LOST_NOTE}` : c.replyText;
         const out = [
           { id: ids[0], author: c.author || "Reviewer", date: c.date ? new Date(c.date) : new Date(), children: paragraphs(c.text) },
-          { id: ids[1], author: "comment-check", date: new Date(), children: paragraphs(c.replyText) },
+          { id: ids[1], author: "comment-check", date: new Date(), children: paragraphs(reply) },
         ];
         if (ids[2] !== undefined) out.push({ id: ids[2], author: "Author", date: new Date(), children: paragraphs(c.authorReply) });
         return out;

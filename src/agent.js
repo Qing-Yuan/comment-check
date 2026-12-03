@@ -245,7 +245,7 @@ export async function agentCheck(oldDoc, newDoc, statuses, issues = [], replies 
           reason: `Could not check this comment: ${err.message}`,
           suggestion: "",
           edit: null,
-          newParagraphIndex: Math.min(Math.max(c.paragraphIndex, 0), Math.max(newDoc.paragraphs.length - 1, 0)),
+          newParagraphIndex: locateParagraph(oldDoc.paragraphs[c.paragraphIndex]?.text ?? c.anchorText, newDoc.paragraphs, c.paragraphIndex),
         };
       }
     }

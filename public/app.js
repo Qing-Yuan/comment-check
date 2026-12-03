@@ -53,13 +53,13 @@ let oldHtml = "";
 
 const isOpen = (v) => v.status !== "addressed";
 
-// Mistakes in the new text itself (src/checks.js), as { issue, key } where key is the issue's index in
-// data.issues. They are recomputed from the editor as the author types (refreshIssues). One that a comment
-// card already explains, or that was dismissed, is not shown again.
+// Mistakes in the new text itself (src/checks.js), as { issue, key }. They are recomputed from the editor as
+// the author types (refreshIssues). One that a comment card already explains, or that was dismissed, is not
+// shown again.
 const dismissed = new Set();
 const openIssues = () =>
   (data.issues ?? [])
-    .map((issue, key) => ({ issue, key }))
+    .map((issue) => ({ issue, key: issue.key }))
     .filter(
       ({ issue: i }) =>
         !dismissed.has(i.message) &&
@@ -67,12 +67,28 @@ const openIssues = () =>
         !(i.sumText && data.verdicts.some((v) => isOpen(v) && `${v.reason} ${v.suggestion}`.includes(i.sumText))),
     );
 
-// Run the code checks over what is in the editor now. Returns true when the set of mistakes changed.
+// A short, stable id for a mistake: the same mistake in the same paragraph text keeps its key when other
+// mistakes appear or go away (an array index would shift and move highlights onto the wrong paragraph).
+const hash = (s) => {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+};
+
+// Run the code checks over what is in the editor now, with positions from the current document.
+// Returns true when the set of mistakes (or the paragraphs they are in) changed.
 function refreshIssues() {
   const list = blocks();
-  const before = JSON.stringify((data.issues ?? []).map((i) => i.message));
-  data.issues = findIssues(list.map((b, index) => ({ index, text: b.text }))).map((issue) => ({ ...issue, block: list[issue.paragraphIndex] }));
-  return JSON.stringify(data.issues.map((i) => i.message)) !== before;
+  const before = (data.issues ?? []).map((i) => i.key).join();
+  const seen = new Map();
+  data.issues = findIssues(list.map((b, index) => ({ index, text: b.text }))).map((issue) => {
+    const block = list[issue.paragraphIndex];
+    const base = hash(`${issue.message}\u0000${block?.text ?? ""}`);
+    const nth = seen.get(base) ?? 0;
+    seen.set(base, nth + 1);
+    return { ...issue, block, key: `${base}-${nth}` };
+  });
+  return data.issues.map((i) => i.key).join() !== before;
 }
 
 let issueTimer = null;
@@ -205,6 +221,8 @@ const rangeIn = (b, needle, ed = editor) => findRange(b, needle, ed) ?? [b.pos +
 // rebuild: the editor text is exactly what was just checked, so start from scratch. Otherwise only add or
 // remove what the new statuses require, so anchors on paragraphs edited since the check survive.
 function anchorAll({ rebuild = false } = {}) {
+  // Issue positions must match the document as it is now: it may have changed since the last (debounced) check.
+  refreshIssues();
   const { docComment, docEvidence } = editor.schema.marks;
   const tr = editor.state.tr;
   const keyOf = (m) => `${m.type === docComment ? "c" : "e"}:${m.attrs.cid}`;
@@ -562,7 +580,9 @@ function applyEdit(v) {
     from = target[0];
     tr.insertText(replace, target[0], target[1]);
     const $from = tr.doc.resolve(from);
-    tr.addMark($from.before() + 1, $from.before() + $from.parent.nodeSize - 1, docComment.create({ cid })); // keep the anchor
+    // Move the anchor to the paragraph that was edited (it may not be the comment's own): one anchor per comment.
+    tr.removeMark(0, tr.doc.content.size, docComment.create({ cid }));
+    tr.addMark($from.before() + 1, $from.before() + $from.parent.nodeSize - 1, docComment.create({ cid }));
   } else {
     const after = block.pos + block.size + 2; // just past the paragraph
     tr.insert(after, editor.schema.nodes.paragraph.create(null, editor.schema.text(replace)));
@@ -692,7 +712,7 @@ function showResult(first) {
   if (data.mode === "claude-cli")
     $("status").append(el("p", "notice", "Judged by Claude Code on this computer (a local stopgap, one call for the whole document). Add OPENCODE_API_KEY to .env to use the app's own agent."));
   if (data.mode === "offline")
-    $("status").append(el("p", "notice", "Offline mode: no OPENCODE_API_KEY is set, so a simple word-matching check ran instead of the AI agent. Verdicts are rougher and suggestions generic."));
+    $("status").append(el("p", "notice", "Offline mode (COMMENT_CHECK_OFFLINE=1): a simple word-matching check ran instead of the AI agent. Verdicts are rougher and suggestions generic. Remove that setting from .env to use the agent."));
   const unjudged = data.verdicts.filter((v) => v.unjudged).length;
   if (unjudged) {
     const alert = el("p", "alert", `${unjudged} comment${unjudged === 1 ? "" : "s"} could not be judged, even after trying again. ${unjudged === 1 ? "It is" : "They are"} marked "Not judged": click "Re-check my edits" to try again, or choose a verdict yourself.`);
@@ -773,7 +793,8 @@ $("recheck").addEventListener("click", busy($("recheck"), "Checking…", async (
   data = await (await post("/api/check?html=0", body)).json();
   let kept = 0;
   for (const v of data.verdicts) {
-    if (overrides.has(v.commentId)) { v.status = overrides.get(v.commentId); kept++; }
+    // a verdict chosen by hand is a judgement, even if the engine could not judge the comment this time
+    if (overrides.has(v.commentId)) { v.status = overrides.get(v.commentId); v.unjudged = false; kept++; }
   }
   showResult(false);
   if (kept) $("status").append(el("p", "notice", `Kept your changes to ${kept} verdict${kept === 1 ? "" : "s"}. Change them in the dropdown to see the new result.`));

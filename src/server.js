@@ -17,6 +17,14 @@ const vendored = new Set(Object.values(importMap.imports).map((u) => u.match(/^\
 const nodeModules = fileURLToPath(new URL("../node_modules", import.meta.url));
 const serveModules = express.static(nodeModules, { extensions: ["js", "mjs"] });
 app.use("/vendor/npm", (req, res, next) => {
+  // "..", even encoded or with backslashes, would step out of the allowed package into the rest of node_modules.
+  let path;
+  try {
+    path = decodeURIComponent(req.path);
+  } catch {
+    return next();
+  }
+  if (path.split(/[\\/]/).includes("..")) return next();
   const name = req.path.match(/^\/((?:@[^/]+\/)?[^/]+)\//)?.[1];
   return name && vendored.has(name) ? serveModules(req, res, next) : next();
 });

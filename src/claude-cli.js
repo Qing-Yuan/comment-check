@@ -1,27 +1,54 @@
 // Local stopgap engine: asks Claude Code (`claude -p`) on this computer to judge the comments, using
 // whatever Claude login it already has. Used only when there is no OPENCODE_API_KEY. It is a single
 // call with both documents in the prompt and no tools, not the agent loop in agent.js.
-import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { execFile, spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 import { skillText, rubricText } from "./skill.js";
 import { normalise } from "./agent.js";
 import { describeIssues } from "./checks.js";
+import { locateParagraph } from "./text.js";
 
 const TIMEOUT_MS = 5 * 60_000;
 
+// How to start Claude Code: { file, pre } where pre are arguments that go before ours.
+// On Windows, Node can't spawn an npm `claude.cmd` shim without a shell, and a shell would mangle our long,
+// multi-line arguments. So we find claude.exe, or read the shim to find what it runs and start that directly.
+async function resolveClaude() {
+  if (process.platform !== "win32") return { file: "claude", pre: [] };
+  let found = [];
+  try {
+    found = (await promisify(execFile)("where.exe", ["claude"])).stdout.split(/\r?\n/).filter(Boolean);
+  } catch {
+    return null;
+  }
+  const exe = found.find((p) => /\.exe$/i.test(p));
+  if (exe) return { file: exe, pre: [] };
+  for (const shim of found.filter((p) => /\.cmd$/i.test(p))) {
+    // An npm shim mentions "%dp0%\node.exe" first and the script it runs last: take the last path.
+    const target = [...(await readFile(shim, "utf8")).matchAll(/"%~?dp0%?\\([^"]+\.(?:js|exe))"/gi)].at(-1)?.[1];
+    if (!target) continue;
+    const path = join(dirname(shim), target);
+    return /\.exe$/i.test(path) ? { file: path, pre: [] } : { file: process.execPath, pre: [path] };
+  }
+  return null;
+}
+
 // Whether `claude` can be run. Only success is remembered, so installing it later works without a restart.
-let available = false;
+let claude = null;
 export async function claudeCliAvailable() {
-  if (!available) {
-    available = await new Promise((resolve) => {
-      const probe = spawn("claude", ["--version"], { stdio: "ignore" });
+  if (!claude) {
+    const found = await resolveClaude();
+    const works = found && await new Promise((resolve) => {
+      const probe = spawn(found.file, [...found.pre, "--version"], { stdio: "ignore" });
       probe.on("error", () => resolve(false));
       probe.on("close", (code) => resolve(code === 0));
     });
+    if (works) claude = found;
   }
-  return available;
+  return !!claude;
 }
 
 // One claude process at a time: each call carries ~15k tokens of overhead, and a second tab or a double
@@ -69,7 +96,8 @@ async function run(prompt) {
   const cwd = await mkdtemp(join(tmpdir(), "comment-check-"));
   try {
     return await new Promise((resolve, reject) => {
-      const child = spawn("claude", args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
+      if (!claude) throw new Error("Claude Code (`claude`) was not found.");
+      const child = spawn(claude.file, [...claude.pre, ...args], { cwd, stdio: ["pipe", "pipe", "pipe"] });
       let out = "";
       let err = "";
       const timer = setTimeout(() => { child.kill(); reject(new Error("Claude Code took longer than 5 minutes.")); }, TIMEOUT_MS);
@@ -122,7 +150,7 @@ export async function claudeCliCheck(oldDoc, newDoc, statuses, issues = [], repl
   return oldDoc.comments.map((c) => {
     const v = usable.get(c.id);
     if (!v)
-      return { commentId: c.id, status: "needs_discussion", unjudged: true, evidence: "", reason: "Claude Code returned no usable verdict for this comment, even after asking again; please review it by hand.", suggestion: "", edit: null, newParagraphIndex: Math.max(c.paragraphIndex, 0) };
+      return { commentId: c.id, status: "needs_discussion", unjudged: true, evidence: "", reason: "Claude Code returned no usable verdict for this comment, even after asking again; please review it by hand.", suggestion: "", edit: null, newParagraphIndex: locateParagraph(oldDoc.paragraphs[c.paragraphIndex]?.text ?? c.anchorText, newDoc.paragraphs, c.paragraphIndex) };
     return normalise(c, { ...v, paragraph_index: v.paragraphIndex, edit_find: v.editFind, edit_replace: v.editReplace }, ctx);
   });
 }

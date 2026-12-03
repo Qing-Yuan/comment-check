@@ -3,6 +3,7 @@
 import { readDocx } from "./docx.js";
 import { baselineCheck } from "./baseline.js";
 import { findIssues, applyIssuesToVerdicts } from "./checks.js";
+import { locateParagraph } from "./text.js";
 
 export const STATUSES = ["addressed", "partial", "not_addressed", "needs_discussion"];
 
@@ -62,7 +63,9 @@ export async function check(oldDocx, newDocx, { replies = {} } = {}) {
     const pending = verdicts.filter((v) => v.unjudged).map((v) => oldDoc.comments.find((c) => c.id === v.commentId));
     if (!pending.length) break;
     console.warn(`${pending.length} comment(s) not judged yet; trying again one by one (pass ${pass} of ${RETRIES}).`);
-    const again = (await Promise.all(pending.map((c) => judge([c])))).flat();
+    // The agent already judges one comment per loop with its own concurrency cap, so it gets them all in one
+    // call; one call per comment would start an uncapped number of loops at once. Claude Code calls are queued.
+    const again = mode === "agent" ? await judge(pending) : (await Promise.all(pending.map((c) => judge([c])))).flat();
     verdicts = verdicts.map((v) => again.find((a) => a.commentId === v.commentId && !a.unjudged) ?? v);
   }
   // One verdict per comment, always: a comment an engine never mentioned is reported as not judged.
@@ -70,7 +73,9 @@ export async function check(oldDocx, newDocx, { replies = {} } = {}) {
     (c) =>
       verdicts.find((v) => v.commentId === c.id) ?? {
         commentId: c.id, status: "needs_discussion", unjudged: true, evidence: "", suggestion: "", edit: null,
-        reason: "This comment was not judged; please review it by hand.", newParagraphIndex: Math.max(c.paragraphIndex, 0),
+        reason: "This comment was not judged; please review it by hand.",
+        // c.paragraphIndex is in the OLD version; find its descendant in the new one
+        newParagraphIndex: locateParagraph(oldDoc.paragraphs[c.paragraphIndex]?.text ?? c.anchorText, newDoc.paragraphs, c.paragraphIndex),
       },
   );
   // A fix that answers the comment but does not add up is only partly addressed.
