@@ -105,6 +105,8 @@
       :root[data-theme="dark"] .i-moon, :root:not([data-theme="dark"]) .i-sun { display: none; }
       /* The logo has a lighter version for dark backgrounds. */
       :root[data-theme="dark"] .logo-light, :root:not([data-theme="dark"]) .logo-dark { display: none !important; }
+      /* Set by theme.js for the moment of a switch, so everything changes colour at once. */
+      .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
       h1 { margin: 0; font-size: 1.375rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; }
       .brand a { display: inline-flex; align-items: center; gap: var(--s2); color: inherit; text-decoration: none; }
       .brand img { display: block; margin: -4px 0; }

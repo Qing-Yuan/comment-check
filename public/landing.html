@@ -58,6 +58,8 @@
       :root[data-theme="dark"] .i-moon, :root:not([data-theme="dark"]) .i-sun { display: none; }
       /* The logo has a lighter version for dark backgrounds. */
       :root[data-theme="dark"] .logo-light, :root:not([data-theme="dark"]) .logo-dark { display: none !important; }
+      /* Set by theme.js for the moment of a switch, so everything changes colour at once. */
+      .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
       nav .right { display: flex; align-items: center; gap: 12px; }
       .brand, .btn { white-space: nowrap; }
       @media (max-width: 420px) { .brand { font-size: 1rem; } .btn.small { padding: 8px 12px; } nav .right { gap: 8px; } }
