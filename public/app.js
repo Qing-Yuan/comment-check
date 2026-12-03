@@ -301,7 +301,18 @@ function place() {
     if (!x || !y) return x ? -1 : y ? 1 : 0;
     return x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
   });
-  margin.append(...cards);
+  // Move only cards that are out of order: moving a node blurs whatever is focused inside it, so
+  // re-appending every card on each keystroke would knock the cursor out of an open reply box.
+  const focused = margin.contains(document.activeElement) ? document.activeElement : null;
+  const selection = focused && "selectionStart" in focused ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection] : null;
+  const current = [...margin.children].filter((c) => anchors.has(c));
+  if (cards.some((card, i) => current[i] !== card)) {
+    margin.append(...cards);
+    if (focused && document.activeElement !== focused) {
+      focused.focus({ preventScroll: true });
+      if (selection) focused.setSelectionRange(...selection);
+    }
+  }
   if (flow) {
     for (const card of cards) { card.style.position = ""; card.style.top = ""; }
     margin.style.height = "";
@@ -429,14 +440,28 @@ function renderSide() {
       why.append(el("p", "meta", open ? "The text this comment was attached to is no longer in the document." : "The text that addressed this comment is no longer in the document."));
     }
     if (!open && !v.evidence && replies.has(v.commentId)) why.prepend(el("p", "by", "Addressed by your reply"));
+    // The author's reply stays visible and editable after the comment counts as addressed (for example
+    // because the judge accepted it): it is the explanation the reviewer reads in the download.
+    const reply = replies.get(v.commentId);
+    if (reply && !replyEditing.has(v.commentId)) {
+      const bubble = el("div", "reply");
+      bubble.append(el("strong", null, "You replied: "), document.createTextNode(reply));
+      card.append(bubble);
+    }
+    if (replyEditing.has(v.commentId)) card.append(replyForm(v));
+    const replyBtn = el("button", "plain", reply ? "Edit reply" : "Reply to comment");
+    replyBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      replyEditing.add(v.commentId);
+      focusReplyFor = v.commentId;
+      renderSide();
+    });
+    if (!open && reply && !replyEditing.has(v.commentId)) {
+      const actions = el("div", "actions");
+      actions.append(replyBtn);
+      card.append(actions);
+    }
     if (open) {
-      const reply = replies.get(v.commentId);
-      if (reply && !replyEditing.has(v.commentId)) {
-        const bubble = el("div", "reply");
-        bubble.append(el("strong", null, "You replied: "), document.createTextNode(reply));
-        card.append(bubble);
-      }
-      if (replyEditing.has(v.commentId)) card.append(replyForm(v));
       const actions = el("div", "actions");
       const use = el("button", "", "Use suggested edit");
       use.disabled = !v.edit;
@@ -448,14 +473,8 @@ function renderSide() {
         const problem = applyEdit(v);
         if (problem) { note.textContent = problem; note.hidden = false; schedulePlace(); }
       });
-      const replyBtn = el("button", "plain", reply ? "Edit reply" : "Reply to comment");
-      replyBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        replyEditing.add(v.commentId);
-        focusReplyFor = v.commentId;
-        renderSide();
-      });
-      actions.append(use, replyBtn);
+      actions.append(use);
+      if (!replyEditing.has(v.commentId)) actions.append(replyBtn); // the open box has its own Save and Cancel
       card.append(actions, note);
     }
     linkCard(card, `${open ? "c" : "e"}:${v.commentId}`);
@@ -681,12 +700,16 @@ const post = async (url, body) => {
   return res;
 };
 
+// Comments to put in the download: the open ones, plus addressed ones the author replied to, so the
+// reviewer still reads the author's justification (for example one the judge accepted).
 function openComments() {
-  return data.verdicts.filter(isOpen).map((v) => {
+  return data.verdicts.filter((v) => isOpen(v) || replies.has(v.commentId)).map((v) => {
     const c = comment(v);
-    const reply = [`${REPLY_LABELS[v.status]}: ${v.reason}`];
-    if (v.suggestion) reply.push(`Suggested edit: ${v.suggestion}`);
-    if (v.edit) reply.push(`E.g. ${v.edit.replace}`);
+    const label = REPLY_LABELS[v.status] ?? LABELS[v.status];
+    // After a hand-picked verdict the reason is still the checker's, written for its own verdict: say so.
+    const reply = [overrides.get(v.commentId) === v.status ? `${label} (verdict set by the author). The checker's note: ${v.reason}` : `${label}: ${v.reason}`];
+    if (isOpen(v) && v.suggestion) reply.push(`Suggested edit: ${v.suggestion}`);
+    if (isOpen(v) && v.edit) reply.push(`E.g. ${v.edit.replace}`);
     return { id: v.commentId, author: c.author, date: c.date, text: c.text, replyText: reply.join("\n"), authorReply: replies.get(v.commentId) };
   });
 }
