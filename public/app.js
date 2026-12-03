@@ -327,6 +327,12 @@ function place() {
     }
   }
   let more = margin.querySelector(":scope > .more-above");
+  if (activeKey && !cards.some((card) => card._key === activeKey && anchors.get(card))) {
+    // Its card is gone (re-rendered under another key, for example once addressed) or lost its text.
+    activeKey = null;
+    activeSheet.textContent = "";
+    for (const card of cards) card.classList.remove("active");
+  }
   if (flow) {
     for (const card of cards) { card.style.position = ""; card.style.top = ""; }
     margin.style.height = "";
@@ -334,6 +340,9 @@ function place() {
     return;
   }
   for (const card of cards) card.style.position = "absolute";
+  // The active card is never taller than the room below the sticky toolbar (see .mcard.active). Set before
+  // measuring, so its height below is the capped one.
+  margin.style.setProperty("--active-max", `${Math.max(160, window.innerHeight - stickyOffset() - 12)}px`);
   const top = margin.getBoundingClientRect().top;
   const measured = cards.map((card) => ({ card, at: anchors.get(card)?.getBoundingClientRect().top, height: card.offsetHeight }));
   const tops = [];
@@ -342,12 +351,6 @@ function place() {
   // stack below it and the cards before it stack upwards from it, so a long comment never pushes it away
   // from its text. Without one, every card goes as close to its text as the cards above it allow.
   const active = measured.findIndex(({ card, at }) => card._key === activeKey && at !== undefined);
-  if (activeKey && active < 0) {
-    // Its card is gone (re-rendered under another key, for example once addressed) or lost its text.
-    activeKey = null;
-    activeSheet.textContent = "";
-    for (const card of cards) card.classList.remove("active");
-  }
   const from = active < 0 ? 0 : active;
   let y = 0;
   for (let i = from; i < measured.length; i++) {
@@ -449,6 +452,9 @@ function flash(key) {
 let pointerDown = false;
 document.addEventListener("pointerdown", () => { pointerDown = true; }, true);
 document.addEventListener("pointerup", () => setTimeout(() => { pointerDown = false; }), true);
+// A touch that turns into a scroll ends with pointercancel, not pointerup; a key press is never a pointer.
+document.addEventListener("pointercancel", () => { pointerDown = false; }, true);
+document.addEventListener("keydown", () => { pointerDown = false; }, true);
 
 function linkCard(card, key) {
   card._key = key;
