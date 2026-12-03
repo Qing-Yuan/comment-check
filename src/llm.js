@@ -39,6 +39,34 @@ export async function chat({ messages, tools, session, model = DEFAULT_MODEL }) 
   return { message: messageOf(data), usage: data.usage };
 }
 
+// Jev (TypeSafe's System One model, served by OpenCode Go): typed questions about a state, answered with typed values
+// and probabilities instead of text. Decision requests do not need a session id. The base URL is the Go endpoint
+// (plain Console keys use https://opencode.ai/inference/systemone/v1/systemone).
+const JEV_URL = process.env.JEV_BASE_URL ?? "https://opencode.ai/inference/go/systemone/v1/systemone";
+const JEV_MODEL = process.env.JEV_MODEL ?? "jev-1.14";
+
+/**
+ * @param {{ state: unknown, questions: Record<string, object>, model?: string }} args
+ * @returns {Promise<{ answers: Record<string, any>, usage: any }>} answers by question id
+ */
+export async function systemOne({ state, questions, model = JEV_MODEL }) {
+  const key = process.env.OPENCODE_API_KEY;
+  if (!key) throw new Error("OPENCODE_API_KEY is not set. Copy .env.example to .env and add the key.");
+  const res = await fetchWithRetry(JEV_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, "User-Agent": USER_AGENT },
+    body: JSON.stringify({ model, state, questions }),
+  });
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    throw new Error("Jev response was not valid JSON");
+  }
+  if (!data?.answers) throw new Error(`Jev response had no answers: ${String(data?.error?.message ?? data?.error ?? "empty").slice(0, 200)}`);
+  return { answers: data.answers, usage: data.usage };
+}
+
 /** Pull the assistant message out of a chat/completions body, or throw a clear error if there isn't one. */
 export function messageOf(data) {
   const message = data?.choices?.[0]?.message;

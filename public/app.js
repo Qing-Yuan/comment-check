@@ -861,6 +861,10 @@ function showResult(first) {
   $("status").replaceChildren();
   if (data.mode === "claude-cli")
     $("status").append(el("p", "notice", "Judged by Claude Code on this computer (a local stopgap, one call for the whole document). Add OPENCODE_API_KEY to .env to use the app's own agent."));
+  if (data.mode === "jev" || data.mode === "jev-hybrid")
+    $("status").append(el("p", "notice", data.mode === "jev"
+      ? "Experiment: the status of each comment was decided by Jev (COMMENT_CHECK_ENGINE=jev). Jev writes no text, so there are no \"Addressed by\" phrases, reasons beyond its probabilities, or suggested edits."
+      : "Experiment: the status of each comment was decided by Jev; the agent wrote the explanations and suggested edits for comments that are not addressed (COMMENT_CHECK_ENGINE=jev-hybrid)."));
   if (data.mode === "offline")
     $("status").append(el("p", "notice", "Offline mode (COMMENT_CHECK_OFFLINE=1): a simple word-matching check ran instead of the AI agent. Verdicts are rougher and suggestions generic. Remove that setting from .env to use the agent."));
   const unjudged = data.verdicts.filter((v) => v.unjudged).length;

@@ -5,7 +5,8 @@
 //
 // Checks today:
 //  - amounts listed with a stated total must add up, whichever comes first
-//    ("Soil $5,000, tools $3,000, totaling $8,000" and "Total $8,000, broken down as soil $5,000, tools $3,000")
+//    ("Soil $5,000, tools $3,000, totaling $8,000", "Total $8,000, broken down as soil $5,000, tools $3,000", and
+//    "Equipment is budgeted at $8,000, broken down as ..." with no total word)
 //  - placeholders left in the text ($X, [amount], TBD) have not been replaced by real values
 
 const AMOUNT = /([$€£¥])\s?(\d[\d,]*(?:\.\d+)?)/g;
@@ -14,6 +15,8 @@ const TOTAL_WORD = /\b(totall?ing|totall?ed|totals?|sum(?:ming)?(?:\s+to)?|adds?
 const STATED = /^\s*(?:(?:of|is|was|to|at|will be)\s+)?[:=]?\s*([$€£¥])\s?(\d[\d,]*(?:\.\d+)?)/i;
 // After a total, words that introduce its complete breakdown ("including" is left out: it may list only some items).
 const BREAKDOWN = /^[\s,;:(–-]*(?:broken down(?: as| into)?|breakdown(?: of| is)?|made up of|consisting of|comprising|split(?: as| into)?|divided(?: as| into)?|:)/i;
+// The same without the bare colon, for a total with no total word: "Equipment is budgeted at $4,000, broken down as ...".
+const BREAKDOWN_WORDS = /^[\s,;(–-]*(?:broken down(?: as| into)?|breakdown(?: of| is)?|made up of|consisting of|comprising|split(?: as| into)?|divided(?: as| into)?)/i;
 // Blanks the author is expected to fill in: "$X", "TBD" (upper case only) and "[amount]", "[name]", "[insert ...]".
 const BLANK = /\$[A-Z]\b|\bTBD\b/g;
 const BRACKETED_BLANK = /\[(?:name|amount|date|number|figure|value|insert\b[^\]]*|e\.g\.[^\]]*|to be [^\]]*)\]/gi;
@@ -39,7 +42,17 @@ export function arithmeticIssues(paragraphs) {
   for (const p of paragraphs) {
     for (const sentence of sentences(p.text)) {
       const word = sentence.match(TOTAL_WORD);
-      if (!word) continue;
+      if (!word) {
+        // No total word: still a total with its breakdown when an amount is followed by an explicit breakdown phrase.
+        const lead = [...sentence.matchAll(AMOUNT)][0];
+        if (!lead) continue;
+        const after = sentence.slice(lead.index + lead[0].length);
+        if (!BREAKDOWN_WORDS.test(after)) continue;
+        const stated = { symbol: lead[1], value: Number(lead[2].replace(/,/g, "")) };
+        const parts = read(after);
+        if (parts.length >= 2 && !same(sum(parts), stated.value)) report(p.index, parts, stated);
+        continue;
+      }
       const before = read(sentence.slice(0, word.index));
       const tail = sentence.slice(word.index + word[0].length);
 
