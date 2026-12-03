@@ -41,6 +41,7 @@ test("every comment is judged, with a session id per comment and our own user ag
   assert.equal(result.mode, "agent");
   assert.equal(result.verdicts.length, result.comments.length);
   assert.ok(result.verdicts.every((v) => !v.unjudged), "no comment should come back unjudged");
-  assert.ok(seen.every((r) => r.session && r.agent === "comment-check/0.1" && r.auth === "Bearer test-key"));
+  const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  assert.ok(seen.every((r) => r.session && r.agent === `comment-check/${version}` && r.auth === "Bearer test-key"));
   assert.equal(new Set(seen.map((r) => r.session)).size, result.comments.length, "one session per comment conversation");
 });

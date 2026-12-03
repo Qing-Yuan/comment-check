@@ -31,7 +31,7 @@ Check that values are sensible for the context, not only that they add up: a lin
 
 If the document author replied to the comment with a justification for not changing the text, weigh it like a reviewer would: for a suggestion or disagreement, a reasonable stated reason makes the comment "addressed" (leave evidence empty and say in the reason that the justification is accepted); a justification that does not answer the comment leaves it "not_addressed" or "needs_discussion".
 
-For \`edit_find\` and \`edit_replace\` (only when the comment is not addressed): the exact change that would address it, so the author can apply it with one click. edit_find is the shortest phrase copied exactly from the new version to be replaced, or empty to add a new paragraph after the paragraph at paragraph_index. edit_replace is the wording to put in the document, written as actual document text, not as instructions to the author. Where a figure or fact is unknown, use a short, obvious placeholder such as $X, $Y, $Z or [name]: the author replaces it in the document. Give an edit whenever a sensible one can be written.
+For \`edit_find\` and \`edit_replace\` (only when the comment is not addressed): the exact change that would address it, so the author can apply it with one click. edit_find is the shortest phrase copied exactly from the new version to be replaced, or empty to add a new paragraph after the paragraph at paragraph_index. edit_replace is the wording to put in the document, written as actual document text, not as instructions to the author. Where a figure or fact is unknown, use a short, obvious placeholder written only as $X, $Y, $Z (a dollar sign and a capital letter; never [name] or any other square brackets): the author replaces it in the document. Give an edit whenever a sensible one can be written.
 
 For \`evidence\`: copy the shortest exact phrase from the new version that does the work, so it can be highlighted in the document. For \`reason\`: two sentences at most, written to the document author; when the comment is addressed or partly addressed, say what the evidence phrase does for the comment. For \`suggestion\`: leave it empty when the comment is addressed; otherwise give one short instruction saying what to change and where (for example "In section 4, name water supply and volunteer turnover as risks, each with a mitigation"). Do not put the wording itself in \`suggestion\`: the app shows \`edit_replace\` after it as "E.g.", so quoting example wording in both repeats it.`;
 
@@ -48,7 +48,7 @@ export const TOOLS = [
     {
       version: { type: "string", enum: ["old", "new"] },
       paragraph_index: { type: "integer" },
-      radius: { type: "integer", description: "paragraphs on each side, default 1" },
+      radius: { type: "integer", description: "paragraphs on each side, 0-5, default 1" },
     },
     ["version", "paragraph_index"],
   ),
@@ -93,7 +93,9 @@ function wordDelta(a, b) {
 
 const fmt = (paragraphs) => paragraphs.map((p) => `[${p.index}] (${p.style}) ${p.text}`).join("\n");
 
-function runTool(name, args, { oldDoc, newDoc }) {
+const paragraphStems = new WeakMap(); // newDoc -> stems per paragraph, filled lazily by search_doc
+
+export function runTool(name, args, { oldDoc, newDoc }) {
   const pick = (doc, i, radius = 1) => doc.paragraphs.slice(Math.max(0, i - radius), i + radius + 1);
   switch (name) {
     case "get_comment": {
@@ -104,7 +106,8 @@ function runTool(name, args, { oldDoc, newDoc }) {
       const doc = args.version === "old" ? oldDoc : newDoc;
       if (!Number.isInteger(args.paragraph_index) || args.paragraph_index < 0 || args.paragraph_index >= doc.paragraphs.length)
         return `paragraph_index out of range (0-${doc.paragraphs.length - 1}).`;
-      return fmt(pick(doc, args.paragraph_index, args.radius ?? 1));
+      const radius = Number.isInteger(args.radius) && args.radius >= 0 ? Math.min(args.radius, 5) : 1;
+      return fmt(pick(doc, args.paragraph_index, radius));
     }
     case "list_paragraphs": {
       const doc = args.version === "old" ? oldDoc : newDoc;
@@ -114,8 +117,13 @@ function runTool(name, args, { oldDoc, newDoc }) {
     }
     case "search_doc": {
       const q = stems(String(args.query ?? ""));
+      let cache = paragraphStems.get(newDoc);
+      if (!cache) paragraphStems.set(newDoc, (cache = []));
       const hits = newDoc.paragraphs
-        .map((p) => ({ p, score: jaccard(q, stems(p.text)) + q.filter((s) => stems(p.text).includes(s)).length / 10 }))
+        .map((p, i) => {
+          const s = (cache[i] ??= stems(p.text));
+          return { p, score: jaccard(q, s) + q.filter((x) => s.includes(x)).length / 10 };
+        })
         .filter((h) => h.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, 5)
