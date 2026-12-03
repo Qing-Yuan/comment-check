@@ -3,6 +3,7 @@
 import { Editor, Mark, mergeAttributes } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
+import { stackCards } from "./stack.js";
 import { findIssues } from "/checks.js"; // the same code checks the server runs, here live while the author types
 
 const $ = (id) => document.getElementById(id);
@@ -306,6 +307,10 @@ function schedulePlace() {
 function place() {
   const margin = $("margin");
   const flow = window.matchMedia("(max-width: 1000px)").matches;
+  // Read the toolbar and window heights before any style write below: reading offsetHeight after a write
+  // forces a layout of its own, and the measuring reads further down would then force a second one.
+  const offset = flow ? 0 : stickyOffset();
+  const viewport = window.innerHeight;
   margin.classList.toggle("flow", flow);
   // Cards follow the order of the text they belong to.
   const anchors = new Map([...margin.children].filter((c) => c._anchor).map((c) => [c, c._anchor()]));
@@ -326,21 +331,87 @@ function place() {
       if (selection) focused.setSelectionRange(...selection);
     }
   }
+  let more = margin.parentElement.querySelector(":scope > .more-above");
+  if (activeKey && !cards.some((card) => card._key === activeKey && anchors.get(card))) {
+    // Its card is gone (re-rendered under another key, for example once addressed) or lost its text.
+    activeKey = null;
+    activeSheet.textContent = "";
+    for (const card of cards) card.classList.remove("active");
+  }
   if (flow) {
     for (const card of cards) { card.style.position = ""; card.style.top = ""; }
     margin.style.height = "";
+    more?.remove();
     return;
   }
   for (const card of cards) card.style.position = "absolute";
+  // The active card is never taller than the room below the sticky toolbar (see .mcard.active). Set before
+  // measuring, so its height below is the capped one.
+  margin.style.setProperty("--active-max", `${Math.max(160, viewport - offset - 12)}px`);
   const top = margin.getBoundingClientRect().top;
   const measured = cards.map((card) => ({ card, at: anchors.get(card)?.getBoundingClientRect().top, height: card.offsetHeight }));
-  let y = 0;
-  for (const { card, at, height } of measured) {
-    if (at !== undefined) y = Math.max(y, at - top);
-    card.style.top = `${y}px`;
-    y += height + 8;
+  // The active card (the one the author is working on) sits exactly level with its text, the others stack
+  // around it (see stackCards).
+  const activeIndex = measured.findIndex(({ card, at }) => card._key === activeKey && at !== undefined);
+  const { tops, hidden, bottom } = stackCards(
+    measured.map(({ at, height }) => ({ at: at === undefined ? undefined : at - top, height })),
+    { activeIndex, gap: 8 },
+  );
+  measured.forEach(({ card }, i) => { card.style.top = `${tops[i]}px`; });
+  margin.style.height = `${bottom}px`;
+  // Cards pushed above the column's top are clipped; say so, with a way to bring them back.
+  if (!hidden) return more?.remove();
+  if (!more) {
+    more = el("button", "plain more-above");
+    more.type = "button";
+    more.addEventListener("click", () => {
+      setActive(null);
+      const offset = stickyOffset();
+      // The pill sits above the column (28px tall, 6px gap), so leave room for it under the toolbar.
+      window.scrollBy({ top: margin.getBoundingClientRect().top - offset - 34, behavior: "smooth" });
+    });
+    margin.before(more);
   }
-  margin.style.height = `${y}px`;
+  more.textContent = `↑ ${hidden} earlier comment${hidden === 1 ? "" : "s"}`;
+}
+
+// How far below the top of the window content can start without hiding under the sticky toolbar.
+function stickyOffset() {
+  return $("toolbar").hidden ? 12 : 8 + toolbarHeight + 12;
+}
+// The toolbar's height, kept up to date by an observer (its callback runs after layout, so reading offsetHeight there
+// is free). place() runs on every editor update and must not force a layout just to learn this number.
+let toolbarHeight = 0;
+new ResizeObserver(() => {
+  const height = $("toolbar").offsetHeight;
+  if (height === toolbarHeight) return;
+  toolbarHeight = height;
+  schedulePlace(); // the cards' room under the toolbar changed (it wrapped, or was shown after the other tab)
+}).observe($("toolbar"));
+
+// The comment the author is working on (clicked, tabbed into, replying to, or its text clicked). Its card is
+// lined up with its text and its text stays highlighted, so both can be read together.
+let activeKey = null;
+function setActive(key, { reveal = false } = {}) {
+  if (key !== activeKey) {
+    activeKey = key;
+    for (const card of $("margin").children) card.classList.toggle("active", !!key && card._key === key);
+    activeSheet.textContent = key ? paint([key], "hl-hover") : "";
+    place();
+  }
+  if (reveal && key) revealActive();
+}
+
+// Scroll only if the active card or the start of its text is out of view. The card is level with its text
+// and never taller than the window (see .mcard.active), so one scroll shows both.
+function revealActive() {
+  const card = [...$("margin").children].find((c) => c._key === activeKey);
+  const anchor = card?._anchor();
+  if (!anchor) return;
+  if ($("margin").classList.contains("flow")) return anchor.scrollIntoView({ block: "center", behavior: "smooth" });
+  const offset = stickyOffset();
+  const at = anchor.getBoundingClientRect().top;
+  if (at < offset || at + card.offsetHeight > window.innerHeight - 12) window.scrollBy({ top: at - offset, behavior: "smooth" });
 }
 
 // A card and its text are linked by a key: "c:<id>" for the paragraph a comment is attached to (and open
@@ -351,6 +422,7 @@ const markSelector = (key) => `[data-${key[0] === "c" ? "cid" : "eid"}="${CSS.es
 // through generated stylesheets instead (like syncResolvedStyle). Later sheets win ties: flash beats linked.
 const sheet = () => document.head.appendChild(document.createElement("style"));
 const linkedSheet = sheet();
+const activeSheet = sheet();
 const flashSheet = sheet();
 const linked = new Set();
 
@@ -376,18 +448,53 @@ function flash(key) {
   setTimeout(() => { flashSheet.textContent = ""; }, 1200);
 }
 
-// Card behaviour: hovering links it to its text; clicking scrolls to the text and flashes it.
+// Card behaviour: hovering links it to its text; clicking (or moving focus into it) makes it the active
+// card, lined up with its text, scrolling if needed, and flashes the text.
 function linkCard(card, key) {
   card._key = key;
+  // Set by a press inside this card, cleared by the next focus or click in it (see focusin below).
+  let pressed = false;
+  card.addEventListener("pointerdown", () => { pressed = true; }, true);
+  card.classList.toggle("active", key === activeKey);
   card.addEventListener("mouseenter", () => setLinked(new Set([key]), true));
   card.addEventListener("mouseleave", () => setLinked(new Set([key]), false));
-  card.addEventListener("click", () => {
-    const anchor = card._anchor();
-    if (!anchor) return;
-    anchor.scrollIntoView({ block: "center", behavior: "smooth" });
-    flash(key);
+  // Capture phase: the card's buttons stop their clicks from bubbling, and the card must still become active.
+  // On click, not pointerdown, so the card doesn't move away from under a button before the click lands.
+  // The verdict menu is left alone: moving the card while its list is open would misplace the list.
+  card.addEventListener("click", (e) => {
+    pressed = false;
+    if (e.target.closest("select")) return;
+    if (!card._anchor()) return;
+    setActive(key, { reveal: true });
+    if (!e.target.closest("button, textarea, input, a")) flash(key);
+  }, true);
+  // Keyboard focus (Tab into the card, or a reply box focused from code). Focus from a click is left to
+  // the click handler above, for the same reason. Buttons only match :focus-visible when focused by the
+  // keyboard, so no state is needed for them; text fields always match it, so for those a press in this
+  // card (the `pressed` flag) marks the focus as a click's.
+  card.addEventListener("focusin", (e) => {
+    const fromPointer = pressed && e.target.matches("textarea, input");
+    pressed = false;
+    if (fromPointer || !e.target.matches(":focus-visible")) return;
+    if (card._anchor()) setActive(key, { reveal: true });
   });
 }
+
+// Clicking highlighted text makes its card active (the comment's card first if text has both); clicking
+// anywhere else in the page except the comments and the toolbar lets the cards settle back.
+document.addEventListener("pointerdown", (e) => {
+  if (!data || e.target.closest?.("#margin, #toolbar")) return;
+  const keys = [];
+  for (let n = e.target; n && n.dataset && !n.matches?.(".ProseMirror"); n = n.parentElement) {
+    if (n.dataset.cid) keys.push(`c:${n.dataset.cid}`);
+    if (n.dataset.eid) keys.push(`e:${n.dataset.eid}`);
+  }
+  const cards = [...$("margin").children];
+  const key = [...keys.filter((k) => k[0] === "c"), ...keys.filter((k) => k[0] === "e")].find((k) => cards.some((c) => c._key === k));
+  setActive(key ?? null);
+});
+// Escape drops the active card only from outside the comment column and editor (typing in a reply box or closing a menu must not re-flow the cards).
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && activeKey && !e.defaultPrevented && !e.target.closest?.("#margin, .ProseMirror, select")) setActive(null); });
 
 // The other way round: hovering highlighted text lights up the card(s) it belongs to. Overlapping
 // highlights are nested spans, so every mark around the pointer counts.
@@ -511,8 +618,18 @@ function renderSide() {
   if (!margin.children.length) margin.append(el("p", "meta", "No comments to show."));
   place();
   if (focusReplyFor) {
-    margin.querySelector(`textarea[data-cid="${CSS.escape(focusReplyFor)}"]`)?.focus();
+    // No focus scroll: it would jump to the box alone; the card and its text are brought into view together.
+    const area = margin.querySelector(`textarea[data-cid="${CSS.escape(focusReplyFor)}"]`);
     focusReplyFor = null;
+    if (area) {
+      area.focus({ preventScroll: true });
+      revealActive();
+      // A long active card scrolls inside itself: show the reply box, at its bottom.
+      const card = area.closest(".mcard");
+      const box = area.closest(".replybox") ?? area;
+      const over = box.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom;
+      if (over > 0) card.scrollTop += over + 12;
+    }
   }
 }
 
@@ -764,6 +881,10 @@ function showResult(first) {
     drafts.clear();
     replyEditing.clear();
   }
+  // Comment ids (so keys) restart for every document, so a stale active key could light up an unrelated card.
+  activeKey = null;
+  activeSheet.textContent = "";
+  for (const card of $("margin").children) card.classList.remove("active");
   anchorAll({ rebuild: true }); // also refreshes the mistakes from the editor's text, so they match what the author sees
   renderSummary();
   showTab("revised");

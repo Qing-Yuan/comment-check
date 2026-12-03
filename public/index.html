@@ -191,6 +191,20 @@
         background-repeat: no-repeat; background-position: right 9px center; background-color: var(--tint); }
       .vsel:hover { border-color: var(--dot); }
       .margin.flow .mcard { margin-bottom: var(--s2); }
+      /* The active card (the comment being worked on) is lined up with its text and never taller than the window,
+         so the comment and its text are on screen together; a long one scrolls inside. Cards pushed above the
+         column are clipped, and a pill at the top brings them back. */
+      .mcard.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring), var(--shadow-md); }
+      @media (min-width: 1001px) {
+        .margin { overflow: clip; overflow-clip-margin: 16px; }
+        .mcard.active { max-height: var(--active-max, calc(100vh - 88px)); overflow-y: auto; overscroll-behavior: contain; z-index: 1; }
+      }
+      .more-above:active:not(:disabled) { transform: translateX(-50%) translateY(1px); }
+      /* The pill lives in the aside, above the clipped column, so it never covers a card. It sits just over the
+         column's top edge (28px tall + 6px gap); on wide screens the toolbar leaves 28px more room for it. */
+      .workspace aside { position: relative; }
+      @media (min-width: 1001px) { #toolbar { margin-bottom: calc(var(--s3) + 28px); } }
+      .more-above { position: absolute; top: -34px; left: 50%; transform: translateX(-50%); z-index: 2; min-height: 28px; padding: 0 var(--s3); border-radius: 99px; font-size: 0.8125rem; box-shadow: var(--shadow-sm); white-space: nowrap; }
       .margin > p { margin: 0; padding: var(--s3); border: 1px dashed var(--line-strong); border-radius: var(--r); text-align: center; }
 
       @media (max-width: 700px) { #form { grid-template-columns: 1fr; } .paper { padding: 28px 20px; } .bar { align-items: stretch; } }
