@@ -67,7 +67,7 @@ Some mistakes are found by code instead of by the model, in `src/checks.js`, bec
 | `src/llm.js` | OpenCode Go client (OpenAI-compatible) |
 | `public/landing.html` | Landing page (served at `/`): product name, logo, the problem and how it works |
 | `public/index.html`, `public/app.js` | The app (served at `/app`): drag-and-drop upload, the editable document (TipTap) with comments at the side, re-check and download |
-| `public/logo.webp`, `public/favicon.png` | The "CC" logo, made with the Agentic Builders Collective [logo generator](https://www.agenticbuilders.sg/logo-generator/) (block font, cobalt palette) |
+| `public/logo.svg`, `public/favicon.svg` | The logo: two Cs, the first a comment bubble, the second closed by a check (cobalt and navy); the favicon is the one-C cut for small sizes. Hand-built SVG following the [logo-design skill](https://github.com/kaankiziltug/logo-design-skill) |
 | `skills/comment-check/` | Agent skill: the judging method and rubric |
 | `evals/` | Known-answer cases and the scoring script |
 | `scripts/` | `make-samples.js` (sample documents) and `make-importmap.js` |
