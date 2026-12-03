@@ -6,6 +6,7 @@
     <title>comment-check</title>
     <meta name="description" content="Were the reviewers' comments actually addressed? comment-check reads both versions of a Word document and tells you, comment by comment." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script src="/theme.js"></script>
     <style>
       /* Same tokens as the app (index.html), so the landing page and the product feel like one thing. */
       :root {
@@ -18,6 +19,8 @@
         --accent: oklch(42% 0.13 258);
         --accent-ink: oklch(98% 0.01 258);
         --accent-tint: oklch(94% 0.03 258);
+        --line-strong: oklch(75% 0.014 250);
+        color-scheme: light;
         --addressed-ink: oklch(36% 0.09 155); --addressed-tint: oklch(94% 0.045 155);
         --partial-ink: oklch(40% 0.09 70); --partial-tint: oklch(94% 0.06 85);
         --not_addressed-ink: oklch(40% 0.14 27); --not_addressed-tint: oklch(94% 0.035 27);
@@ -27,6 +30,37 @@
         --r: 10px;
         --shadow-md: 0 2px 4px oklch(25% 0.03 255 / 0.06), 0 14px 28px -14px oklch(25% 0.03 255 / 0.22);
       }
+      /* Dark: the same values as the app's dark theme (index.html), set by theme.js. */
+      :root[data-theme="dark"] {
+        --bg: oklch(17% 0.012 255);
+        --surface: oklch(21.5% 0.013 255);
+        --panel: oklch(25.5% 0.014 255);
+        --line: oklch(32% 0.015 255);
+        --line-strong: oklch(44% 0.016 255);
+        --fg: oklch(93% 0.008 255);
+        --muted: oklch(72% 0.014 255);
+        --accent: oklch(70% 0.13 258);
+        --accent-ink: oklch(17% 0.03 258);
+        --accent-tint: oklch(29% 0.06 258);
+        --addressed-ink: oklch(83% 0.12 155); --addressed-tint: oklch(29% 0.055 155); --addressed-dot: oklch(68% 0.15 155);
+        --partial-ink: oklch(86% 0.11 85);    --partial-tint: oklch(31% 0.055 80);    --partial-dot: oklch(76% 0.15 80);
+        --not_addressed-ink: oklch(81% 0.1 27); --not_addressed-tint: oklch(29% 0.065 27); --not_addressed-dot: oklch(66% 0.19 27);
+        --needs_discussion-ink: oklch(83% 0.08 285); --needs_discussion-tint: oklch(29% 0.06 285); --needs_discussion-dot: oklch(68% 0.14 285);
+        --hl-open: oklch(38% 0.08 85);
+        --hl-done: oklch(34% 0.06 155);
+        --shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.4);
+        --shadow-md: 0 2px 4px oklch(0% 0 0 / 0.3), 0 14px 28px -14px oklch(0% 0 0 / 0.6);
+        color-scheme: dark;
+      }
+      .theme-toggle { display: inline-grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+      .theme-toggle:hover:not(:disabled) { background: var(--panel); border-color: var(--line-strong); }
+      .theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      :root[data-theme="dark"] .i-moon, :root:not([data-theme="dark"]) .i-sun { display: none; }
+      /* The logo has a lighter version for dark backgrounds. */
+      :root[data-theme="dark"] .logo-light, :root:not([data-theme="dark"]) .logo-dark { display: none !important; }
+      nav .right { display: flex; align-items: center; gap: 12px; }
+      .brand, .btn { white-space: nowrap; }
+      @media (max-width: 420px) { .brand { font-size: 1rem; } .btn.small { padding: 8px 12px; } nav .right { gap: 8px; } }
       * { box-sizing: border-box; }
       body { margin: 0; font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
       :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -50,6 +84,7 @@
       .doc { font-family: Georgia, "Times New Roman", serif; font-size: 0.95rem; line-height: 1.6; padding: 4px 6px 10px; border-bottom: 1px solid var(--line); }
       .doc h3 { font: 650 0.8rem/1.2 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
       .doc p { margin: 0 0 8px; }
+      mark { color: inherit; }
       mark.open { background: var(--hl-open); border-radius: 3px; padding: 0 2px; }
       mark.done { background: var(--hl-done); border-radius: 3px; padding: 0 2px; }
       .card { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; background: var(--surface); font-size: 0.875rem; }
@@ -101,13 +136,20 @@
   <body>
     <div class="wrap">
       <nav>
-        <a class="brand" href="/"><img src="/logo.svg" alt="" width="34" height="34" />comment-check</a>
-        <a class="btn small" href="/app">Open the app</a>
+        <a class="brand" href="/"><img class="logo-light" src="/logo.svg" alt="" width="34" height="34" /><img class="logo-dark" src="/logo-dark.svg" alt="" width="34" height="34" />comment-check</a>
+        <div class="right">
+          <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch theme">
+          <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+          <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+        </button>
+          <a class="btn small" href="/app">Open the app</a>
+        </div>
       </nav>
 
       <header class="hero">
         <div>
-          <img class="hero-logo" src="/logo.svg" alt="comment-check logo: two Cs, the first a comment bubble, the second closed by a check" width="112" height="112" />
+          <img class="hero-logo logo-light" src="/logo.svg" alt="comment-check logo: two Cs, the first a comment bubble, the second closed by a check" width="112" height="112" />
+          <img class="hero-logo logo-dark" src="/logo-dark.svg" alt="comment-check logo: two Cs, the first a comment bubble, the second closed by a check" width="112" height="112" />
           <h1>Were the reviewers' comments actually addressed?</h1>
           <p>comment-check reads the commented version of a Word document and the revised one, then tells you, comment by comment, whether each was dealt with, with the passage that proves it.</p>
           <a class="btn" href="/app">Check a document</a>
@@ -184,7 +226,7 @@
 
     <div class="wrap">
       <section class="cta">
-        <img src="/logo.svg" alt="" width="72" height="72" />
+        <img class="logo-light" src="/logo.svg" alt="" width="72" height="72" /><img class="logo-dark" src="/logo-dark.svg" alt="" width="72" height="72" />
         <h2>Check your next revision</h2>
         <p>Drop in the commented version and the revised one, and see where every comment stands.</p>
         <a class="btn" href="/app">Open comment-check</a>

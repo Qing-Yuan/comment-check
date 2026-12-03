@@ -67,8 +67,9 @@ Some mistakes are found by code instead of by the model, in `src/checks.js`, bec
 | `src/docx.js` | Reads paragraphs and native Word comments from a .docx |
 | `src/llm.js` | OpenCode Go client (OpenAI-compatible) |
 | `public/landing.html` | Landing page (served at `/`): product name, logo, the problem and how it works |
+| `public/theme.js` | Light or dark mode for both pages: follows the system setting until the sun/moon button saves a choice |
 | `public/index.html`, `public/app.js` | The app (served at `/app`): drag-and-drop upload, the editable document (TipTap) with comments at the side, re-check and download |
-| `public/logo.svg`, `public/favicon.svg` | The logo: two Cs, the first a comment bubble, the second closed by a check (cobalt and navy); the favicon is the one-C cut for small sizes. Hand-built SVG following the [logo-design skill](https://github.com/kaankiziltug/logo-design-skill) |
+| `public/logo.svg`, `public/logo-dark.svg`, `public/favicon.svg` | The logo: two Cs, the first a comment bubble, the second closed by a check (cobalt and navy, with a lighter version for dark mode); the favicon is the one-C cut for small sizes. Hand-built SVG following the [logo-design skill](https://github.com/kaankiziltug/logo-design-skill) |
 | `skills/comment-check/` | Agent skill: the judging method and rubric |
 | `evals/` | Known-answer cases and the scoring script |
 | `scripts/` | `make-samples.js` (sample documents) and `make-importmap.js` |
