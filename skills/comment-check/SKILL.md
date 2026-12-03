@@ -38,7 +38,7 @@ When the comment is not `addressed`, also give the same fix as an exact, one-cli
 
 If the document author replied to the comment with a justification for not changing the text, weigh it like a reviewer: for a suggestion or disagreement a reasonable stated reason makes the comment `addressed` (no evidence phrase; the reason says the justification is accepted); a justification that does not answer the comment leaves it `not_addressed` or `needs_discussion`.
 
-Output per comment: `{ commentId, status, evidence, reason, suggestion }`. Keep `reason` to one or two sentences a busy author can act on. Unless the status is `addressed`, `suggestion` is a concrete edit that would address the comment: the wording to add or change and where it goes (for example "In section 2, replace the lump sum with a line each for soil, tools and fencing").
+Output per comment: `{ commentId, status, evidence, reason, suggestion }`. Keep `reason` to one or two sentences a busy author can act on. Unless the status is `addressed`, `suggestion` is one short instruction saying what to change and where (for example "In section 2, replace the lump sum with a line each for soil, tools and fencing"). Keep example wording out of it: the app shows the ready-to-use wording (`edit`) after it as "E.g.", so quoting it in both repeats it.
 
 ## Pitfalls
 
