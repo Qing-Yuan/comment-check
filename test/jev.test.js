@@ -105,6 +105,7 @@ test("jev-hybrid: the agent writes the text for comments Jev says are not addres
   const done = result.verdicts.filter((v) => v.status === "addressed");
   assert.ok(open.length > 0 && done.length > 0, "the fake Jev should split the comments");
   for (const v of open) assert.ok(v.suggestion && v.edit, "text from the agent");
+  for (const v of open) assert.match(v.reason, /^Agent reason\.\nJev: /, "Jev's line is on its own line after the explanation");
   for (const v of done) assert.match(v.reason, /^Jev: /); // addressed comments never reach the agent
 });
 

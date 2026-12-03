@@ -7,7 +7,7 @@
 //  - amounts listed with a stated total must add up, whichever comes first
 //    ("Soil $5,000, tools $3,000, totaling $8,000", "Total $8,000, broken down as soil $5,000, tools $3,000", and
 //    "Equipment is budgeted at $8,000, broken down as ..." with no total word)
-//  - placeholders left in the text ($X, [amount], TBD) have not been replaced by real values
+//  - placeholders left in the text ($X, [amount], [registration closing date], TBD) have not been replaced by real values
 
 const AMOUNT = /([$€£¥])\s?(\d[\d,]*(?:\.\d+)?)/g;
 const TOTAL_WORD = /\b(totall?ing|totall?ed|totals?|sum(?:ming)?(?:\s+to)?|adds?\s+up\s+to|comes?\s+to|equals?)\b/i;
@@ -17,9 +17,13 @@ const STATED = /^\s*(?:(?:of|is|was|to|at|will be)\s+)?[:=]?\s*([$€£¥])\s?(\
 const BREAKDOWN = /^[\s,;:(–-]*(?:broken down(?: as| into)?|breakdown(?: of| is)?|made up of|consisting of|comprising|split(?: as| into)?|divided(?: as| into)?|:)/i;
 // The same without the bare colon, for a total with no total word: "Equipment is budgeted at $4,000, broken down as ...".
 const BREAKDOWN_WORDS = /^[\s,;(–-]*(?:broken down(?: as| into)?|breakdown(?: of| is)?|made up of|consisting of|comprising|split(?: as| into)?|divided(?: as| into)?)/i;
-// Blanks the author is expected to fill in: "$X", "TBD" (upper case only) and "[amount]", "[name]", "[insert ...]".
+// Blanks the author is expected to fill in: "$X" for money, "TBD" (upper case only), and labelled brackets for anything
+// else: "[amount]", "[name]", "[insert ...]", "[registration closing date]".
 const BLANK = /\$[A-Z]\b|\bTBD\b/g;
 const BRACKETED_BLANK = /\[(?:name|amount|date|number|figure|value|insert\b[^\]]*|e\.g\.[^\]]*|to be [^\]]*)\]/gi;
+// A labelled blank for a value that is not money: lower-case words in brackets, such as "[registration closing date]" or
+// "[number of volunteers]". Brackets that start with a capital or a digit ("[Smith 2020]", "[1]") are citations, and "[sic]" is a mark.
+const LABELLED_BLANK = /\[(?!sic\])[a-z][a-z' -]{1,60}\]/g;
 
 const money = (n, symbol) => `${symbol}${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const sentences = (text) => text.split(/(?<=[.!?])\s+(?=[A-Z(])/);
@@ -85,7 +89,7 @@ export function arithmeticIssues(paragraphs) {
 export function placeholderIssues(paragraphs) {
   const out = [];
   for (const p of paragraphs) {
-    const found = [...new Set([...(p.text.match(BLANK) ?? []), ...(p.text.match(BRACKETED_BLANK) ?? [])])];
+    const found = [...new Set([...(p.text.match(BLANK) ?? []), ...(p.text.match(BRACKETED_BLANK) ?? []), ...(p.text.match(LABELLED_BLANK) ?? [])])];
     if (!found.length) continue;
     out.push({
       kind: "placeholder",

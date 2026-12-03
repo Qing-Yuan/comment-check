@@ -17,7 +17,7 @@ const norm = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
 // What each status means, in the words of skills/comment-check/references/rubric.md.
 export const CRITERIA = {
   addressed: "The revised text does what the comment asked, completely and correctly. The fix may use completely different words.",
-  partial: "The revised text does part of what the comment asked, or does it with a mistake (for example numbers that do not add up, or a value left as a placeholder such as $X).",
+  partial: "The revised text does part of what the comment asked, or does it with a mistake (for example numbers that do not add up, or a value left as a placeholder such as $X or [date]).",
   not_addressed: "The revised text does not respond to the comment: it is unchanged, only reworded, or the change is about something else.",
   needs_discussion: "The comment is a question or a disagreement that editing the text cannot settle, or it is too unclear to judge.",
 };
@@ -133,8 +133,8 @@ export async function jevHybridCheck(oldDoc, newDoc, statuses, issues = [], repl
     const w = written.find((x) => x.commentId === v.commentId);
     if (!w || w.unjudged) return v; // the agent failed: keep Jev's verdict without text
     if (w.status === "addressed") {
-      return { ...v, status: "needs_discussion", reason: `Jev and the agent disagree. ${v.reason} The agent: ${w.reason}`, evidence: w.evidence, newParagraphIndex: w.newParagraphIndex };
+      return { ...v, status: "needs_discussion", reason: `Jev and the agent disagree. The agent: ${w.reason}\n${v.reason}`, evidence: w.evidence, newParagraphIndex: w.newParagraphIndex };
     }
-    return { ...w, reason: `${w.reason} (${v.reason})` };
+    return { ...w, reason: `${w.reason}\n${v.reason}` }; // Jev's line on its own line, below the explanation
   });
 }

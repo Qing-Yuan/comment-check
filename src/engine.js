@@ -20,7 +20,7 @@ export const STATUSES = ["addressed", "partial", "not_addressed", "needs_discuss
  *   newParagraphIndex: paragraph of the NEW version where the response is, or where one belongs
  * @typedef {{ paragraphIndex: number, sumText?: string, message: string, suggestion: string }} Issue
  *   a mistake in the new version itself, computed by code (src/checks.js): amounts that do not add up to the stated
- *   total, or placeholders ($X, [amount], TBD) never replaced. sumText, for the first kind, is the correct sum, so
+ *   total, or placeholders ($X, [amount], [registration closing date], TBD) never replaced. sumText, for the first kind, is the correct sum, so
  *   the UI can tell when a comment card already explains the mistake
  *
  * @param {Buffer} oldDocx  earlier version, containing the reviewers' comments

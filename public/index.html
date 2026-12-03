@@ -173,6 +173,8 @@
       .mcard p { margin: var(--s1) 0 0; text-wrap: pretty; }
       .mcard .why { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); color: var(--fg-soft); }
       .mcard .why p:first-child { margin-top: 0; }
+      /* Jev's probabilities: their own colour (the accent) and a rule on the left, so they read as a different voice from the explanation. */
+      .mcard .why p.jev { color: var(--accent); font-size: 0.8125rem; font-weight: 550; padding-left: var(--s2); border-left: 2px solid var(--accent); }
       .mcard .unjudged { font-weight: 650; color: var(--not_addressed-ink); }
       .mcard .by { font-weight: 650; color: var(--addressed-ink); }
       .mcard .suggestion { background: var(--addressed-tint); border: 1px solid color-mix(in oklch, var(--addressed-dot) 30%, transparent); border-radius: 8px; padding: var(--s2) var(--s3); margin-top: var(--s3); }

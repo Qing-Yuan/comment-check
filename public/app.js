@@ -571,7 +571,8 @@ function renderSide() {
     const why = el("div", "why");
     if (v.unjudged) why.append(el("p", "unjudged", "Not judged: the checker gave no answer for this comment"));
     if (!open && v.evidence) why.append(el("p", "by", `Addressed by “${v.evidence}”`));
-    why.append(el("p", null, v.reason));
+    // One paragraph per line of the reason; Jev's probabilities (a line starting "Jev:") are set apart in a muted style.
+    for (const line of v.reason.split("\n").filter(Boolean)) why.append(el("p", line.startsWith("Jev: ") ? "jev" : null, line));
     if (open && v.suggestion) {
       // The advice, then the exact wording that "Use suggested edit" would put in the document.
       const box = el("div", "suggestion");

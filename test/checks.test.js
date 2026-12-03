@@ -30,3 +30,29 @@ test("amounts that only follow a figure are not read as its breakdown without a 
 test("placeholders are reported", () => {
   assert.equal(issues("Workshops cost $X.")[0].kind, "placeholder");
 });
+
+test("labelled brackets for non-money blanks are placeholders", () => {
+  for (const text of [
+    "Registration closes on [registration closing date].",
+    "The coordinator is [coordinator name].",
+    "We expect [number of volunteers] volunteers.",
+    "Costs stay under [percentage] of the grant.",
+  ]) {
+    const found = issues(text);
+    assert.equal(found.length, 1, text);
+    assert.equal(found[0].kind, "placeholder");
+  }
+});
+
+test("citations, numbers in brackets and [sic] are not placeholders", () => {
+  for (const text of ["As shown before [Smith 2020].", "See note [1] and [12].", "He wrote 'teh' [sic] twice."]) {
+    assert.equal(issues(text).length, 0, text);
+  }
+});
+
+test("$X is for money; a $X placeholder and a labelled bracket are reported together", () => {
+  const found = issues("Catering costs $X and registration closes on [registration closing date].");
+  assert.equal(found.length, 1);
+  assert.match(found[0].message, /\$X/);
+  assert.match(found[0].message, /\[registration closing date\]/);
+});
