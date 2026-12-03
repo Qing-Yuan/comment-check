@@ -29,8 +29,10 @@ app.use("/vendor/npm", (req, res, next) => {
   return name && vendored.has(name) ? serveModules(req, res, next) : next();
 });
 
-// index.html gets the import map inserted where it says <!--IMPORTMAP-->.
-app.get(["/", "/index.html"], async (req, res) => {
+// The landing page is the front door; the app itself lives at /app.
+app.get("/", (req, res) => res.sendFile(`${publicDir}/landing.html`));
+// index.html (the app) gets the import map inserted where it says <!--IMPORTMAP-->.
+app.get(["/app", "/index.html"], async (req, res) => {
   const html = await readFile(`${publicDir}/index.html`, "utf8");
   res.type("html").send(html.replace("<!--IMPORTMAP-->", `<script type="importmap">${JSON.stringify(importMap)}</script>`));
 });

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>comment-check</title>
+    <meta name="description" content="Were the reviewers' comments actually addressed? comment-check reads both versions of a Word document and tells you, comment by comment." />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <style>
+      /* Same tokens as the app (index.html), so the landing page and the product feel like one thing. */
+      :root {
+        --bg: oklch(96.5% 0.007 250);
+        --surface: oklch(99.2% 0.003 250);
+        --panel: oklch(94.2% 0.008 250);
+        --line: oklch(87.5% 0.01 250);
+        --fg: oklch(24% 0.014 255);
+        --muted: oklch(46% 0.016 255);
+        --accent: oklch(42% 0.13 258);
+        --accent-ink: oklch(98% 0.01 258);
+        --accent-tint: oklch(94% 0.03 258);
+        --addressed-ink: oklch(36% 0.09 155); --addressed-tint: oklch(94% 0.045 155);
+        --partial-ink: oklch(40% 0.09 70); --partial-tint: oklch(94% 0.06 85);
+        --not_addressed-ink: oklch(40% 0.14 27); --not_addressed-tint: oklch(94% 0.035 27);
+        --needs_discussion-ink: oklch(40% 0.12 285); --needs_discussion-tint: oklch(94% 0.03 285);
+        --hl-open: oklch(92% 0.1 92);
+        --hl-done: oklch(93% 0.05 155);
+        --r: 10px;
+        --shadow-md: 0 2px 4px oklch(25% 0.03 255 / 0.06), 0 14px 28px -14px oklch(25% 0.03 255 / 0.22);
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+      a { color: var(--accent); }
+
+      nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; font-size: 1.125rem; color: var(--fg); text-decoration: none; letter-spacing: -0.01em; }
+      .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; transition: transform .15s ease, box-shadow .15s ease; }
+      .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+      .btn.small { padding: 8px 16px; font-size: 0.9375rem; }
+
+      .hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; padding: 40px 0 72px; }
+      .hero-logo { display: block; width: 112px; height: 112px; margin: 0 0 20px -10px; }
+      h1 { margin: 0 0 16px; font-size: clamp(2rem, 4.5vw, 3.1rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 720; text-wrap: balance; }
+      .hero p { margin: 0 0 28px; font-size: 1.125rem; color: var(--muted); max-width: 46ch; text-wrap: pretty; }
+      .hero .note { margin-top: 14px; font-size: 0.875rem; color: var(--muted); }
+
+      /* A still of the product: a passage and the verdict cards beside it. */
+      .demo { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-md); padding: 18px; display: grid; gap: 12px; }
+      .doc { font-family: Georgia, "Times New Roman", serif; font-size: 0.95rem; line-height: 1.6; padding: 4px 6px 10px; border-bottom: 1px solid var(--line); }
+      .doc h3 { font: 650 0.8rem/1.2 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
+      .doc p { margin: 0 0 8px; }
+      mark.open { background: var(--hl-open); border-radius: 3px; padding: 0 2px; }
+      mark.done { background: var(--hl-done); border-radius: 3px; padding: 0 2px; }
+      .card { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; background: var(--surface); font-size: 0.875rem; }
+      .card .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+      .card .who { font-weight: 650; }
+      .card p { margin: 0; color: var(--muted); }
+      .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+      .addressed { background: var(--addressed-tint); color: var(--addressed-ink); }
+      .partial { background: var(--partial-tint); color: var(--partial-ink); }
+      .not_addressed { background: var(--not_addressed-tint); color: var(--not_addressed-ink); }
+      .needs_discussion { background: var(--needs_discussion-tint); color: var(--needs_discussion-ink); }
+
+      section { padding: 56px 0; }
+      h2 { font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 10px; text-wrap: balance; }
+      .sub { color: var(--muted); margin: 0 0 32px; max-width: 60ch; }
+
+      .problem { background: var(--surface); border-block: 1px solid var(--line); }
+      .problem-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+      .problem-grid div { padding: 18px; border-radius: var(--r); background: var(--panel); }
+      .problem-grid strong { display: block; margin-bottom: 4px; }
+      .problem-grid span { color: var(--muted); font-size: 0.9375rem; }
+
+      ol.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: step; }
+      ol.steps li { counter-increment: step; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+      ol.steps li::before { content: counter(step); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-tint); color: var(--accent); font-weight: 700; margin-bottom: 12px; }
+      ol.steps strong { display: block; margin-bottom: 4px; }
+      ol.steps span { color: var(--muted); font-size: 0.9375rem; }
+
+      .verdicts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+      .verdicts .badge { font-size: 0.875rem; padding: 6px 14px; }
+
+      .features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+      .feature { padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+      .feature h3 { margin: 0 0 6px; font-size: 1.0625rem; }
+      .feature p { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+
+      .cta { text-align: center; padding: 72px 0; }
+      .cta img { width: 72px; height: 72px; display: block; margin: 0 auto 16px; }
+      .cta p { color: var(--muted); margin: 0 auto 24px; max-width: 48ch; }
+      footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--muted); font-size: 0.875rem; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+      @media (max-width: 860px) {
+        .hero { grid-template-columns: 1fr; gap: 36px; padding-top: 16px; }
+        .problem-grid, ol.steps, .features { grid-template-columns: 1fr; }
+      }
+      @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav>
+        <a class="brand" href="/"><img src="/logo.webp" alt="" width="34" height="34" />comment-check</a>
+        <a class="btn small" href="/app">Open the app</a>
+      </nav>
+
+      <header class="hero">
+        <div>
+          <img class="hero-logo" src="/logo.webp" alt="comment-check logo: the letters CC in blue blocks" width="112" height="112" />
+          <h1>Were the reviewers' comments actually addressed?</h1>
+          <p>comment-check reads the commented version of a Word document and the revised one, then tells you, comment by comment, whether each was dealt with, with the passage that proves it.</p>
+          <a class="btn" href="/app">Check a document</a>
+          <div class="note">Works with native Word comments. Nothing to install in Word.</div>
+        </div>
+
+        <div class="demo" aria-label="Example: a revised passage with its comments judged">
+          <div class="doc">
+            <h3>Revised version</h3>
+            <p>The community garden will open in <mark class="done">April 2027</mark> and serve 40 households.</p>
+            <p><mark class="open">Total cost is estimated at $12,000, covering materials and setup.</mark></p>
+            <p><mark class="done">A volunteer coordinator</mark> will run a weekly roster for watering.</p>
+          </div>
+          <div class="card">
+            <div class="head"><span class="who">Alice</span><span class="badge addressed">Addressed</span></div>
+            <p>"Opening date conflicts with the timeline." Now says April, matching section 3.</p>
+          </div>
+          <div class="card">
+            <div class="head"><span class="who">Bob</span><span class="badge not_addressed">Not addressed</span></div>
+            <p>"Break this down: soil, tools, fencing?" Still one lump sum.</p>
+          </div>
+          <div class="card">
+            <div class="head"><span class="who">Bob</span><span class="badge addressed">Addressed</span></div>
+            <p>"Who coordinates the volunteers?" Answered in a new section.</p>
+          </div>
+        </div>
+      </header>
+    </div>
+
+    <section class="problem">
+      <div class="wrap">
+        <h2>"Done" isn't the same as addressed</h2>
+        <p class="sub">A document goes back and forth between several reviewers. When the new version comes back, someone has to check every comment again by hand.</p>
+        <div class="problem-grid">
+          <div><strong>Marked resolved, nothing changed</strong><span>The comment is ticked off, but the text says the same thing it did before.</span></div>
+          <div><strong>Reworded, not fixed</strong><span>The sentence changed, but it still doesn't give the reviewer what they asked for.</span></div>
+          <div><strong>Fixed somewhere else</strong><span>The answer moved to another section, so a side-by-side diff never finds it.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>How it works</h2>
+        <p class="sub">Two files in, a verdict for every comment out.</p>
+        <ol class="steps">
+          <li><strong>Upload both versions</strong><span>The older .docx with the reviewers' Word comments, and the revised .docx.</span></li>
+          <li><strong>An AI agent checks each comment</strong><span>It reads the comment, looks at the old and new text, and searches the whole document for a fix that moved.</span></li>
+          <li><strong>Fix, reply, and send it back</strong><span>Apply suggested edits, explain what you left as it is, then download a .docx with the open comments still attached.</span></li>
+        </ol>
+        <div class="verdicts" aria-label="The four verdicts">
+          <span class="badge addressed">Addressed</span>
+          <span class="badge partial">Partially</span>
+          <span class="badge not_addressed">Not addressed</span>
+          <span class="badge needs_discussion">Needs discussion</span>
+        </div>
+      </div>
+    </section>
+
+    <section style="padding-top: 0">
+      <div class="wrap">
+        <h2>Built to be checked, not trusted blindly</h2>
+        <p class="sub">Every verdict points at the text it's based on, and you have the final say.</p>
+        <div class="features">
+          <div class="feature"><h3>Evidence you can see</h3><p>Each verdict quotes the passage that addresses the comment and highlights it in the document. Click a card to jump to it.</p></div>
+          <div class="feature"><h3>Finds fixes that moved</h3><p>The agent has tools to read sections, compare versions and search the whole document, so an answer added elsewhere still counts.</p></div>
+          <div class="feature"><h3>Catches fixes that are wrong</h3><p>Amounts that don't add up to a stated total, and placeholders like $X left unfilled, are found by code and flagged while you type.</p></div>
+          <div class="feature"><h3>You stay in charge</h3><p>Override any verdict, reply to a reviewer with your reasoning, and the next check weighs your reply.</p></div>
+          <div class="feature"><h3>Back into Word</h3><p>Download the revised document with the open comments re-attached as real Word comments, plus a note on each.</p></div>
+          <div class="feature"><h3>Measured, not guessed</h3><p>Known-answer test documents score the agent against a simple word-matching baseline, so changes to the judging method are checked.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <section class="cta">
+        <img src="/logo.webp" alt="" width="72" height="72" />
+        <h2>Check your next revision</h2>
+        <p>Drop in the commented version and the revised one, and see where every comment stands.</p>
+        <a class="btn" href="/app">Open comment-check</a>
+      </section>
+      <footer>
+        <span>comment-check · Project 5, Agentic Engineering with Claude Code</span>
+        <span>Logo made with the Agentic Builders Collective <a href="https://www.agenticbuilders.sg/logo-generator/">logo generator</a></span>
+      </footer>
+    </div>
+  </body>
+</html>
