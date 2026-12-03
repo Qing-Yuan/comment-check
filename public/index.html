@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>comment-check</title>
+    <link rel="stylesheet" href="/theme.css" />
     <style>
       /* Tokens. Warm neutrals; one ink-blue accent for actions and focus; status colours keep one meaning everywhere. */
       :root {
@@ -17,6 +18,15 @@
         --accent: oklch(42% 0.13 258);
         --accent-ink: oklch(98% 0.01 258);
         --accent-tint: oklch(94% 0.03 258);
+        --accent-hover: oklch(36% 0.13 258);
+        --accent-ring: oklch(42% 0.13 258 / 0.14);
+        --selection: oklch(86% 0.08 258);
+        --fg-soft: oklch(32% 0.014 255);
+        --notice-line: oklch(82% 0.05 258); --notice-ink: oklch(30% 0.08 258);
+        --alert-line: oklch(82% 0.07 27);
+        --paper: #fff; --paper-ink: oklch(22% 0.01 255); --paper-rule: oklch(80% 0.01 250);
+        --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none' stroke='%23555' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+        color-scheme: light;
 
         --addressed-ink: oklch(36% 0.09 155); --addressed-tint: oklch(94% 0.045 155); --addressed-dot: oklch(52% 0.13 155);
         --partial-ink: oklch(40% 0.09 70);    --partial-tint: oklch(94% 0.06 85);     --partial-dot: oklch(62% 0.15 75);
@@ -45,7 +55,7 @@
       * { box-sizing: border-box; }
       html { scrollbar-color: var(--line-strong) transparent; }
       body { margin: 0; font: 0.9375rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
-      ::selection { background: oklch(86% 0.08 258); color: var(--fg); }
+      ::selection { background: var(--selection); color: var(--fg); }
       :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       main { max-width: 1320px; margin: 0 auto; padding: var(--s5) var(--s4) var(--s6); }
       [hidden] { display: none !important; }
@@ -53,9 +63,10 @@
 
       /* Header and upload */
       header { margin-bottom: var(--s3); }
+      header .top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
       h1 { margin: 0; font-size: 1.375rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; }
       .brand a { display: inline-flex; align-items: center; gap: var(--s2); color: inherit; text-decoration: none; }
-      .brand img { display: block; margin: -4px 0; }
+      .brand .logo { margin: -4px 0; }
       p.lede { margin: var(--s1) 0 var(--s4); color: var(--muted); max-width: 62ch; text-wrap: pretty; }
       #form { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--s3); align-items: stretch; }
       .drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center;
@@ -63,7 +74,7 @@
         transition: border-color 160ms var(--ease), background-color 160ms var(--ease), box-shadow 160ms var(--ease); }
       .drop:hover { border-color: var(--accent); background: var(--accent-tint); }
       .drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-      .drop.over { border-style: solid; border-color: var(--accent); background: var(--accent-tint); box-shadow: 0 0 0 4px oklch(42% 0.13 258 / 0.14); }
+      .drop.over { border-style: solid; border-color: var(--accent); background: var(--accent-tint); box-shadow: 0 0 0 4px var(--accent-ring); }
       .drop.filled { border-style: solid; border-color: var(--addressed-dot); background: var(--surface); }
       .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
       .drop .icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--panel); color: var(--fg); margin-bottom: var(--s2); transition: background-color 160ms var(--ease), color 160ms var(--ease); }
@@ -88,7 +99,7 @@
       button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 36px; padding: var(--s2) var(--s4); border: 1px solid var(--accent); border-radius: 8px;
         background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 0.875rem; font-weight: 550; cursor: pointer;
         transition: background-color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease); }
-      button:hover:not(:disabled) { background: oklch(36% 0.13 258); border-color: oklch(36% 0.13 258); }
+      button:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
       button:active:not(:disabled) { transform: translateY(1px); }
       button:disabled { opacity: 0.45; cursor: not-allowed; }
       button.plain { background: var(--surface); color: var(--fg); border-color: var(--line-strong); }
@@ -102,8 +113,8 @@
       #status { margin: var(--s2) 0; font-size: 0.875rem; }
       #status:empty { display: none; }
       .notice, .alert, .busy { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border: 1px solid; border-radius: var(--r); margin: 0; }
-      .notice { background: var(--accent-tint); border-color: oklch(82% 0.05 258); color: oklch(30% 0.08 258); }
-      .alert { background: var(--not_addressed-tint); border-color: oklch(82% 0.07 27); color: var(--not_addressed-ink); }
+      .notice { background: var(--accent-tint); border-color: var(--notice-line); color: var(--notice-ink); }
+      .alert { background: var(--not_addressed-tint); border-color: var(--alert-line); color: var(--not_addressed-ink); }
       .busy { background: var(--surface); border-color: var(--line); color: var(--muted); }
 
       /* Verdict badges: tinted, with a dot, so colour is never the only signal */
@@ -138,12 +149,12 @@
 
       /* Workspace: page on the left, comments on the right */
       .workspace { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: var(--s5); align-items: start; }
-      .paper { background: #fff; box-shadow: var(--shadow-md); border-radius: 2px; max-width: 816px; width: 100%; margin: 0 auto; padding: 64px 72px; min-height: 640px; }
-      .ProseMirror { outline: none; min-height: 520px; caret-color: var(--accent); font: 11pt/1.55 Calibri, Carlito, "Segoe UI", Arial, sans-serif; color: oklch(22% 0.01 255); }
+      .paper { background: var(--paper); box-shadow: var(--shadow-md); border-radius: 2px; max-width: 816px; width: 100%; margin: 0 auto; padding: 64px 72px; min-height: 640px; }
+      .ProseMirror { outline: none; min-height: 520px; caret-color: var(--accent); font: 11pt/1.55 Calibri, Carlito, "Segoe UI", Arial, sans-serif; color: var(--paper-ink); }
       .ProseMirror h1 { font-size: 20pt; margin: 18px 0 6px; } .ProseMirror h2 { font-size: 15pt; margin: 16px 0 6px; } .ProseMirror h3 { font-size: 12.5pt; margin: 14px 0 4px; }
       .ProseMirror p { margin: 0 0 10px; }
       .ProseMirror table { border-collapse: collapse; margin: 8px 0 14px; width: 100%; }
-      .ProseMirror td, .ProseMirror th { border: 1px solid oklch(80% 0.01 250); padding: 4px 8px; vertical-align: top; }
+      .ProseMirror td, .ProseMirror th { border: 1px solid var(--paper-rule); padding: 4px 8px; vertical-align: top; }
       .ProseMirror th { background: var(--panel); }
       .cmark { background: var(--hl-open); border-bottom: 2px solid var(--hl-open-line); transition: background-color 400ms var(--ease); }
       .emark { background: var(--hl-done); border-bottom: 2px solid var(--hl-done-line); transition: background-color 400ms var(--ease); }
@@ -155,12 +166,12 @@
         transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease), top 220ms var(--ease); }
       .mcard:hover { border-color: var(--line-strong); box-shadow: var(--shadow-md); }
       .mcard.done { background: var(--panel); box-shadow: none; }
-      .mcard.linked { border-color: var(--accent); box-shadow: 0 0 0 3px oklch(42% 0.13 258 / 0.14), var(--shadow-md); }
+      .mcard.linked { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring), var(--shadow-md); }
       .mcard.lost { border-style: dashed; border-color: var(--not_addressed-dot); }
       .mcard .head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
       .mcard .who { font-weight: 650; }
       .mcard p { margin: var(--s1) 0 0; text-wrap: pretty; }
-      .mcard .why { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); color: oklch(32% 0.014 255); }
+      .mcard .why { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); color: var(--fg-soft); }
       .mcard .why p:first-child { margin-top: 0; }
       .mcard .unjudged { font-weight: 650; color: var(--not_addressed-ink); }
       .mcard .by { font-weight: 650; color: var(--addressed-ink); }
@@ -176,7 +187,7 @@
       .mcard textarea { font: inherit; font-size: 0.875rem; color: var(--fg); padding: var(--s2) var(--s3); border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); resize: vertical; width: 100%; }
       .mcard .edit-note { margin-top: var(--s2); color: var(--not_addressed-ink); }
       .vsel { appearance: none; cursor: pointer; padding-right: 26px; font-family: inherit;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none' stroke='%23555' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+        background-image: var(--chevron);
         background-repeat: no-repeat; background-position: right 9px center; background-color: var(--tint); }
       .vsel:hover { border-color: var(--dot); }
       .margin.flow .mcard { margin-bottom: var(--s2); }
@@ -187,12 +198,19 @@
       @media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; animation-duration: 0ms !important; } .spinner, button[aria-busy="true"]::before { animation: none; border-right-color: currentColor; } }
     </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script src="/theme.js"></script>
     <!--IMPORTMAP-->
   </head>
   <body>
     <main>
       <header>
-        <h1 class="brand"><a href="/" title="About comment-check"><img src="/logo.svg" alt="" width="36" height="36" />comment-check</a></h1>
+        <div class="top">
+        <h1 class="brand"><a href="/" title="About comment-check"><span class="logo" style="--size: 36px" aria-hidden="true"></span>comment-check</a></h1>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch theme">
+          <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+          <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+        </button>
+        </div>
         <p class="lede">Were the reviewers' comments actually addressed? Drop the commented version and the revised one below.</p>
         <form id="form">
           <label class="drop" id="dropOld">
