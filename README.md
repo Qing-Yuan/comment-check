@@ -6,6 +6,12 @@ Upload a Word document with reviewer comments and its revised version. An AI age
 
 Built for Project 5 of the Agentic Engineering with Claude Code course. Product brief: [PLAN.md](PLAN.md).
 
+## Demo
+
+<video src="https://github.com/Qing-Yuan/comment-check/raw/main/demo-video/comment-check-demo.mp4" controls muted width="100%"></video>
+
+If the video doesn't play here, open [demo-video/comment-check-demo.mp4](demo-video/comment-check-demo.mp4).
+
 ## Getting started
 
 Needs Node 22 or later.
