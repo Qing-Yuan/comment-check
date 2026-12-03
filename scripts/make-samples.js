@@ -109,9 +109,84 @@ const garden = {
   },
 };
 
-const dir = new URL("../evals/cases/garden/", import.meta.url);
-await mkdir(dir, { recursive: true });
-await writeFile(new URL("old.docx", dir), await buildDocx(garden.old));
-await writeFile(new URL("new.docx", dir), await buildDocx(garden.new));
-await writeFile(new URL("expected.json", dir), JSON.stringify(garden.expected, null, 2) + "\n");
-console.log("Wrote evals/cases/garden/{old.docx,new.docx,expected.json}");
+// Fictional case 2, built so that matching words gives the wrong answer: one fix uses completely
+// different words, one reply uses the comment's words without answering, one fix is only half done.
+const workshop = {
+  old: [
+    { text: "1. Overview", heading: true },
+    { text: "The workshop is planned for 14 June and expects 120 attendees." },
+    { text: "2. Budget", heading: true },
+    {
+      text: "Budget approval is pending.",
+      comment: { author: "Dana", text: "Who has the authority to approve this?" },
+    },
+    {
+      text: "Registration closes soon.",
+      comment: { author: "Eli", text: "Please give an actual closing date." },
+    },
+    {
+      text: "The event costs will be covered by sponsors.",
+      comment: { author: "Fay", text: "Add the cost of the venue and of the catering." },
+    },
+  ],
+  new: [
+    { text: "1. Overview", heading: true },
+    { text: "The workshop is planned for 14 June and expects 120 attendees." },
+    { text: "2. Budget", heading: true },
+    { text: "Final sign-off rests with the finance lead, Priya Nair." },
+    { text: "Registration closes soon, and we will announce the closing date shortly." },
+    { text: "The event costs will be covered by sponsors. Venue hire is $2,400; catering is still to be quoted." },
+  ],
+  expected: {
+    0: "addressed", // answered with different words: the finance lead signs off
+    1: "not_addressed", // says "closing date" but gives none
+    2: "partial", // venue cost given, catering not
+  },
+};
+
+// Fictional case 3: every edit does what its comment asks, but only the first breakdown is correct: one adds up
+// wrongly (total stated before or after its parts) and one still has placeholders. The code-computed checks must
+// keep the flawed ones from being called addressed.
+const ledger = {
+  old: [
+    { text: "1. Budget", heading: true },
+    {
+      text: "Total cost is estimated at $12,000.",
+      comment: { author: "Gus", text: "Please break the $12,000 down by item." },
+    },
+    {
+      text: "Volunteer costs are estimated at $2,000.",
+      comment: { author: "Hana", text: "Please itemise the volunteer costs." },
+    },
+    {
+      text: "Equipment is budgeted at $4,000.",
+      comment: { author: "Ivan", text: "Please itemise the equipment costs." },
+    },
+    {
+      text: "Training is budgeted at $900.",
+      comment: { author: "Jo", text: "Please itemise the training costs." },
+    },
+  ],
+  new: [
+    { text: "1. Budget", heading: true },
+    { text: "Soil $5,000, tools $3,000, fencing $3,000, other $1,000, totaling $12,000." },
+    { text: "Stipends $1,500, training $500, insurance $700, totaling $2,000." },
+    { text: "Equipment is budgeted at $4,000, broken down as mowers $2,500 and trimmers $1,000." },
+    { text: "Training is budgeted at $900, broken down as workshops $X and materials $Y." },
+  ],
+  expected: {
+    0: "addressed", // itemised, and the items add up to $12,000
+    1: "partial", // itemised, but $1,500 + $500 + $700 is $2,700, not $2,000
+    2: "partial", // total first, then a breakdown that adds up to $3,500, not $4,000
+    3: ["partial", "not_addressed"], // breakdown that is only placeholders ($X, $Y): either is fair, "addressed" is not
+  },
+};
+
+for (const [name, c] of Object.entries({ garden, workshop, ledger })) {
+  const dir = new URL(`../evals/cases/${name}/`, import.meta.url);
+  await mkdir(dir, { recursive: true });
+  await writeFile(new URL("old.docx", dir), await buildDocx(c.old));
+  await writeFile(new URL("new.docx", dir), await buildDocx(c.new));
+  await writeFile(new URL("expected.json", dir), JSON.stringify(c.expected, null, 2) + "\n");
+  console.log(`Wrote evals/cases/${name}/{old.docx,new.docx,expected.json}`);
+}

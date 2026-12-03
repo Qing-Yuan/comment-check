@@ -1,12 +1,20 @@
 // Runs the engine on every case in evals/cases/ and scores it against expected.json.
-// Each case folder holds old.docx, new.docx and expected.json ({ commentId: status }).
+// Each case folder holds old.docx, new.docx and expected.json ({ commentId: status }). A status may be a list
+// of acceptable statuses when the case only requires that the comment is not called addressed.
 // Run: npm run eval
 import { readdir, readFile } from "node:fs/promises";
-import { check } from "../src/engine.js";
+// --baseline scores the word-matching baseline instead of the AI agent.
+if (process.argv.includes("--baseline")) process.env.COMMENT_CHECK_OFFLINE = "1";
+const { check } = await import("../src/engine.js");
 
 const casesDir = new URL("./cases/", import.meta.url);
 let total = 0;
 let correct = 0;
+let needSuggestion = 0;
+let haveSuggestion = 0;
+let haveEdit = 0;
+let unjudged = 0;
+let mode = "";
 
 for (const entry of await readdir(casesDir, { withFileTypes: true })) {
   if (!entry.isDirectory()) continue;
@@ -17,15 +25,24 @@ for (const entry of await readdir(casesDir, { withFileTypes: true })) {
     readFile(new URL("expected.json", dir), "utf8").then(JSON.parse),
   ]);
 
-  const { verdicts } = await check(oldDocx, newDocx);
+  const result = await check(oldDocx, newDocx);
+  mode = result.mode;
+  const { verdicts } = result;
   for (const v of verdicts) {
     const want = expected[v.commentId];
     if (!want) continue;
     total++;
-    const ok = v.status === want;
+    if (v.unjudged) unjudged++;
+    if (v.status !== "addressed") { needSuggestion++; if (v.suggestion) haveSuggestion++; if (v.edit) haveEdit++; }
+    const ok = [want].flat().includes(v.status);
     if (ok) correct++;
-    console.log(`${ok ? "PASS" : "FAIL"}  ${entry.name} #${v.commentId}: got ${v.status}, expected ${want}`);
+    console.log(`${ok ? "PASS" : "FAIL"}  ${entry.name} #${v.commentId}: got ${v.status}, expected ${[want].flat().join(" or ")}`);
   }
 }
 
-console.log(`\nAccuracy: ${correct}/${total} (${total ? Math.round((100 * correct) / total) : 0}%)`);
+console.log(`\nEngine mode: ${mode}\nUnaddressed verdicts with a suggestion: ${haveSuggestion}/${needSuggestion}, with an applicable edit: ${haveEdit}/${needSuggestion}`);
+if (unjudged) {
+  console.log(`NOT JUDGED: ${unjudged} comment(s) got no verdict from the engine`);
+  process.exitCode = 1;
+}
+console.log(`Accuracy: ${correct}/${total} (${total ? Math.round((100 * correct) / total) : 0}%)`);

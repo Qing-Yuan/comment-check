@@ -32,10 +32,18 @@ Return exactly one status per comment:
 | `not_addressed` | Nothing meaningful changed in response, or the change misses the point |
 | `needs_discussion` | The comment is ambiguous, contested, or needs a human decision |
 
-Output per comment: `{ commentId, status, evidence, reason }`. Keep `reason` to one or two sentences a busy author can act on.
+For an `addressed` or `partial` verdict, `evidence` is the shortest exact phrase copied from the new version that does the work (a few words, not the whole sentence), and `reason` says what that phrase does for the comment. For example, for "Who coordinates the volunteers?": evidence `A volunteer coordinator`, reason "Names a volunteer coordinator as the person who coordinates the volunteers."
+
+When the comment is not `addressed`, also give the same fix as an exact, one-click edit: `edit_find` (the shortest phrase copied exactly from the new version to replace, or empty to add a new paragraph after the target paragraph) and `edit_replace` (the wording to put in the document, as document text and not as instructions to the author; where a figure or fact is unknown use an obvious placeholder such as $X, $Y, $Z or [name], which the author replaces; give an edit whenever a sensible one can be written).
+
+If the document author replied to the comment with a justification for not changing the text, weigh it like a reviewer: for a suggestion or disagreement a reasonable stated reason makes the comment `addressed` (no evidence phrase; the reason says the justification is accepted); a justification that does not answer the comment leaves it `not_addressed` or `needs_discussion`.
+
+Output per comment: `{ commentId, status, evidence, reason, suggestion }`. Keep `reason` to one or two sentences a busy author can act on. Unless the status is `addressed`, `suggestion` is a concrete edit that would address the comment: the wording to add or change and where it goes (for example "In section 2, replace the lump sum with a line each for soil, tools and fencing").
 
 ## Pitfalls
 
+- Check the fix itself. A change that does what the comment asked but is wrong is not `addressed`: use `partial` and say what is wrong. Examples: a cost breakdown that does not add up to the stated total, a date that now disagrees with another section, a name that differs between sections. Figures given as "mistakes found by code" are computed and correct: trust them over your own arithmetic. Values must also make sense for the context, not just add up: a line item larger than the whole budget, a date in the past for something upcoming, a percentage over 100, or a placeholder such as $X that was never replaced all make the fix `partial`; name the value in the reason.
+- Judge meaning, not words. A fix may share no words with the comment, and a reply may repeat the comment's words without answering it.
 - Do not reward cosmetic edits (rewording, reformatting) when the comment asked for substance.
 - Check consistency: a fact fixed in one place may still be wrong elsewhere.
 - Rejecting a suggestion is fine *if* the document or a reply gives a reason; silent non-action is `not_addressed`.

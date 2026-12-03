@@ -5,86 +5,249 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>comment-check</title>
     <style>
-      :root { --bg: #fafaf8; --fg: #1d1d1f; --muted: #6b6b70; --card: #fff; --line: #e4e4e0;
-        --ok: #1f7a4d; --part: #a86400; --bad: #b3261e; --ask: #4a4ab0; }
+      /* Tokens. Warm neutrals; one ink-blue accent for actions and focus; status colours keep one meaning everywhere. */
+      :root {
+        --bg: oklch(96.5% 0.007 250);
+        --surface: oklch(99.2% 0.003 250);
+        --panel: oklch(94.2% 0.008 250);
+        --line: oklch(87.5% 0.01 250);
+        --line-strong: oklch(75% 0.014 250);
+        --fg: oklch(24% 0.014 255);
+        --muted: oklch(46% 0.016 255);
+        --accent: oklch(42% 0.13 258);
+        --accent-ink: oklch(98% 0.01 258);
+        --accent-tint: oklch(94% 0.03 258);
+
+        --addressed-ink: oklch(36% 0.09 155); --addressed-tint: oklch(94% 0.045 155); --addressed-dot: oklch(52% 0.13 155);
+        --partial-ink: oklch(40% 0.09 70);    --partial-tint: oklch(94% 0.06 85);     --partial-dot: oklch(62% 0.15 75);
+        --not_addressed-ink: oklch(40% 0.14 27); --not_addressed-tint: oklch(94% 0.035 27); --not_addressed-dot: oklch(55% 0.19 27);
+        --needs_discussion-ink: oklch(40% 0.12 285); --needs_discussion-tint: oklch(94% 0.03 285); --needs_discussion-dot: oklch(52% 0.15 285);
+
+        --hl-open: oklch(92% 0.1 92);        /* the passage a comment is attached to */
+        --hl-open-line: oklch(70% 0.14 80);
+        --hl-hover-open: oklch(84% 0.16 88);      /* the text linked to the hovered card: stronger fill + outline */
+        --hl-hover-open-line: oklch(52% 0.15 75);
+        --hl-flash-open: oklch(78% 0.17 85);
+        --hl-flash-open-line: oklch(52% 0.15 75);
+        --hl-done: oklch(93% 0.05 155);      /* the text that addressed a comment */
+        --hl-done-line: oklch(55% 0.12 155);
+        --hl-hover-done: oklch(83% 0.13 155);
+        --hl-hover-done-line: oklch(42% 0.12 155);
+        --hl-flash-done: oklch(76% 0.15 155);
+        --hl-flash-done-line: oklch(42% 0.12 155);
+
+        --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+        --r: 10px;
+        --shadow-sm: 0 1px 2px oklch(25% 0.03 255 / 0.08), 0 2px 6px oklch(25% 0.03 255 / 0.05);
+        --shadow-md: 0 2px 4px oklch(25% 0.03 255 / 0.06), 0 14px 28px -14px oklch(25% 0.03 255 / 0.22);
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      }
       * { box-sizing: border-box; }
-      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
-      main { max-width: 860px; margin: 0 auto; padding: 32px 16px; }
-      h1 { margin: 0 0 4px; }
-      p.lede { margin: 0 0 24px; color: var(--muted); }
-      form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
-      label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
-      button { padding: 10px 18px; border: 0; border-radius: 8px; background: var(--fg); color: var(--bg); font: inherit; cursor: pointer; }
-      button:disabled { opacity: .5; cursor: wait; }
-      #status { margin: 16px 0; color: var(--muted); }
-      .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
-      .meta { font-size: 13px; color: var(--muted); }
-      .anchor { border-left: 3px solid var(--line); padding-left: 10px; margin: 8px 0; color: var(--muted); }
-      .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 13px; color: #fff; }
-      .addressed { background: var(--ok); } .partial { background: var(--part); }
-      .not_addressed { background: var(--bad); } .needs_discussion { background: var(--ask); }
-      @media (max-width: 640px) { form { grid-template-columns: 1fr; } }
+      html { scrollbar-color: var(--line-strong) transparent; }
+      body { margin: 0; font: 0.9375rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
+      ::selection { background: oklch(86% 0.08 258); color: var(--fg); }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      main { max-width: 1320px; margin: 0 auto; padding: var(--s5) var(--s4) var(--s6); }
+      [hidden] { display: none !important; }
+      .meta { color: var(--muted); }
+
+      /* Header and upload */
+      header { margin-bottom: var(--s3); }
+      h1 { margin: 0; font-size: 1.375rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; }
+      .brand a { display: inline-flex; align-items: center; gap: var(--s2); color: inherit; text-decoration: none; }
+      .brand img { display: block; margin: -4px 0; }
+      p.lede { margin: var(--s1) 0 var(--s4); color: var(--muted); max-width: 62ch; text-wrap: pretty; }
+      #form { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--s3); align-items: stretch; }
+      .drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center;
+        min-height: 152px; padding: var(--s5) var(--s4); border: 1.5px dashed var(--line-strong); border-radius: 14px; background: var(--surface); cursor: pointer;
+        transition: border-color 160ms var(--ease), background-color 160ms var(--ease), box-shadow 160ms var(--ease); }
+      .drop:hover { border-color: var(--accent); background: var(--accent-tint); }
+      .drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .drop.over { border-style: solid; border-color: var(--accent); background: var(--accent-tint); box-shadow: 0 0 0 4px oklch(42% 0.13 258 / 0.14); }
+      .drop.filled { border-style: solid; border-color: var(--addressed-dot); background: var(--surface); }
+      .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+      .drop .icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--panel); color: var(--fg); margin-bottom: var(--s2); transition: background-color 160ms var(--ease), color 160ms var(--ease); }
+      .drop .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      .drop .icon .i-ok { display: none; }
+      .drop.filled .icon { background: var(--addressed-dot); color: var(--surface); }
+      .drop.filled .icon .i-up { display: none; } .drop.filled .icon .i-ok { display: block; }
+      .drop .title { font-weight: 600; font-size: 1rem; }
+      .drop .hint { font-size: 0.8125rem; color: var(--muted); }
+      .drop .file { font-size: 0.8125rem; color: var(--addressed-ink); font-weight: 600; word-break: break-all; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+      .drop .file.bad { color: var(--not_addressed-ink); }
+      /* once there are results the upload shrinks to a slim bar */
+      body.has-result .drop { flex-direction: row; min-height: 0; padding: var(--s2) var(--s3); gap: var(--s2); border-radius: var(--r); justify-content: flex-start; text-align: left; }
+      body.has-result .drop .icon { width: 28px; height: 28px; margin: 0; flex: none; }
+      body.has-result .drop .icon svg { width: 16px; height: 16px; }
+      body.has-result .drop .hint { display: none; }
+      body.has-result .drop .file { min-height: 0; font-size: 0.75rem; }
+      body.has-result p.lede { display: none; }
+      body.has-result #checkBtn { padding: var(--s2) var(--s4); }
+
+      /* Buttons */
+      button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 36px; padding: var(--s2) var(--s4); border: 1px solid var(--accent); border-radius: 8px;
+        background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 0.875rem; font-weight: 550; cursor: pointer;
+        transition: background-color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease); }
+      button:hover:not(:disabled) { background: oklch(36% 0.13 258); border-color: oklch(36% 0.13 258); }
+      button:active:not(:disabled) { transform: translateY(1px); }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+      button.plain { background: var(--surface); color: var(--fg); border-color: var(--line-strong); }
+      button.plain:hover:not(:disabled) { background: var(--panel); border-color: var(--fg); }
+      button[aria-busy="true"] { cursor: progress; }
+      button[aria-busy="true"]::before, .spinner { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 700ms linear infinite; flex: none; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      #checkBtn { align-self: center; padding: var(--s3) var(--s5); }
+
+      /* Status area */
+      #status { margin: var(--s2) 0; font-size: 0.875rem; }
+      #status:empty { display: none; }
+      .notice, .alert, .busy { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border: 1px solid; border-radius: var(--r); margin: 0; }
+      .notice { background: var(--accent-tint); border-color: oklch(82% 0.05 258); color: oklch(30% 0.08 258); }
+      .alert { background: var(--not_addressed-tint); border-color: oklch(82% 0.07 27); color: var(--not_addressed-ink); }
+      .busy { background: var(--surface); border-color: var(--line); color: var(--muted); }
+
+      /* Verdict badges: tinted, with a dot, so colour is never the only signal */
+      .badge, .vsel { --tint: var(--panel); --ink: var(--fg); --dot: var(--muted);
+        display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 99px; font-size: 0.8125rem; font-weight: 600; line-height: 1.5;
+        background: var(--tint); color: var(--ink); border: 1px solid color-mix(in oklch, var(--dot) 28%, transparent); }
+      .badge::before, .vsel-dot { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); flex: none; }
+      .addressed { --tint: var(--addressed-tint); --ink: var(--addressed-ink); --dot: var(--addressed-dot); }
+      .partial { --tint: var(--partial-tint); --ink: var(--partial-ink); --dot: var(--partial-dot); }
+      .not_addressed { --tint: var(--not_addressed-tint); --ink: var(--not_addressed-ink); --dot: var(--not_addressed-dot); }
+      .needs_discussion { --tint: var(--needs_discussion-tint); --ink: var(--needs_discussion-ink); --dot: var(--needs_discussion-dot); }
+      .summary { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin: var(--s1) 0; font-variant-numeric: tabular-nums; }
+      .by-reviewer { font-size: 0.8125rem; color: var(--muted); margin: 0 0 var(--s3); font-variant-numeric: tabular-nums; }
+
+      /* Tabs and actions */
+      .bar { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); justify-content: space-between; align-items: center; margin: var(--s2) 0 var(--s3); }
+      .bar .group { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+      .tabs { display: inline-flex; padding: 3px; gap: 2px; background: var(--panel); border-radius: 10px; }
+      .tabs button { min-height: 32px; background: transparent; color: var(--muted); border-color: transparent; font-weight: 500; }
+      .tabs button:hover:not(:disabled) { background: transparent; border-color: transparent; color: var(--fg); }
+      .tabs button[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-sm); font-weight: 600; }
+      .showdone { display: flex; align-items: center; gap: var(--s2); font-size: 0.875rem; color: var(--muted); cursor: pointer; padding: 0 var(--s2); min-height: 36px; }
+      .showdone input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+      /* Editor toolbar */
+      #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: var(--s1) var(--s2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: var(--s3); position: sticky; top: var(--s2); z-index: 5; box-shadow: var(--shadow-sm); }
+      #toolbar button { min-width: 34px; min-height: 32px; padding: 0 var(--s2); background: transparent; color: var(--fg); border-color: transparent; font-weight: 600; }
+      #toolbar button:hover:not(:disabled) { background: var(--panel); border-color: transparent; }
+      #toolbar button[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent); }
+      #toolbar button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      #toolbar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 var(--s1); }
+
+      /* Workspace: page on the left, comments on the right */
+      .workspace { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: var(--s5); align-items: start; }
+      .paper { background: #fff; box-shadow: var(--shadow-md); border-radius: 2px; max-width: 816px; width: 100%; margin: 0 auto; padding: 64px 72px; min-height: 640px; }
+      .ProseMirror { outline: none; min-height: 520px; caret-color: var(--accent); font: 11pt/1.55 Calibri, Carlito, "Segoe UI", Arial, sans-serif; color: oklch(22% 0.01 255); }
+      .ProseMirror h1 { font-size: 20pt; margin: 18px 0 6px; } .ProseMirror h2 { font-size: 15pt; margin: 16px 0 6px; } .ProseMirror h3 { font-size: 12.5pt; margin: 14px 0 4px; }
+      .ProseMirror p { margin: 0 0 10px; }
+      .ProseMirror table { border-collapse: collapse; margin: 8px 0 14px; width: 100%; }
+      .ProseMirror td, .ProseMirror th { border: 1px solid oklch(80% 0.01 250); padding: 4px 8px; vertical-align: top; }
+      .ProseMirror th { background: var(--panel); }
+      .cmark { background: var(--hl-open); border-bottom: 2px solid var(--hl-open-line); transition: background-color 400ms var(--ease); }
+      .emark { background: var(--hl-done); border-bottom: 2px solid var(--hl-done-line); transition: background-color 400ms var(--ease); }
+      .hide-done .emark { background: none; border-bottom: 0; }
+
+      /* Comment cards: a full border and a tinted header, never a one-sided bar */
+      .margin { position: relative; }
+      .mcard { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s3) var(--s4); font-size: 0.875rem; width: 100%; cursor: pointer; box-shadow: var(--shadow-sm);
+        transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease), top 220ms var(--ease); }
+      .mcard:hover { border-color: var(--line-strong); box-shadow: var(--shadow-md); }
+      .mcard.done { background: var(--panel); box-shadow: none; }
+      .mcard.linked { border-color: var(--accent); box-shadow: 0 0 0 3px oklch(42% 0.13 258 / 0.14), var(--shadow-md); }
+      .mcard.lost { border-style: dashed; border-color: var(--not_addressed-dot); }
+      .mcard .head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+      .mcard .who { font-weight: 650; }
+      .mcard p { margin: var(--s1) 0 0; text-wrap: pretty; }
+      .mcard .why { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); color: oklch(32% 0.014 255); }
+      .mcard .why p:first-child { margin-top: 0; }
+      .mcard .unjudged { font-weight: 650; color: var(--not_addressed-ink); }
+      .mcard .by { font-weight: 650; color: var(--addressed-ink); }
+      .mcard .suggestion { background: var(--addressed-tint); border: 1px solid color-mix(in oklch, var(--addressed-dot) 30%, transparent); border-radius: 8px; padding: var(--s2) var(--s3); margin-top: var(--s3); }
+      .mcard .suggestion p + p { margin-top: var(--s2); }
+      .mcard .anchor { background: var(--panel); border-radius: 8px; padding: var(--s2) var(--s3); margin-top: var(--s3); color: var(--muted); }
+      .mcard.done .anchor { background: var(--surface); }
+      .mcard .actions { display: flex; gap: var(--s2); margin-top: var(--s3); }
+      .mcard .actions button { min-height: 30px; font-size: 0.8125rem; padding: 0 var(--s3); }
+      .mcard .reply { background: var(--panel); border-radius: 8px; padding: var(--s2) var(--s3); margin-top: var(--s3); }
+      .mcard .replybox { margin-top: var(--s3); }
+      .mcard .replybox label { display: grid; gap: var(--s1); font-size: 0.8125rem; color: var(--muted); }
+      .mcard textarea { font: inherit; font-size: 0.875rem; color: var(--fg); padding: var(--s2) var(--s3); border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); resize: vertical; width: 100%; }
+      .mcard .edit-note { margin-top: var(--s2); color: var(--not_addressed-ink); }
+      .vsel { appearance: none; cursor: pointer; padding-right: 26px; font-family: inherit;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none' stroke='%23555' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+        background-repeat: no-repeat; background-position: right 9px center; background-color: var(--tint); }
+      .vsel:hover { border-color: var(--dot); }
+      .margin.flow .mcard { margin-bottom: var(--s2); }
+      .margin > p { margin: 0; padding: var(--s3); border: 1px dashed var(--line-strong); border-radius: var(--r); text-align: center; }
+
+      @media (max-width: 700px) { #form { grid-template-columns: 1fr; } .paper { padding: 28px 20px; } .bar { align-items: stretch; } }
+      @media (max-width: 1000px) { .workspace { grid-template-columns: 1fr; } .paper { padding: 36px 24px; } }
+      @media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; animation-duration: 0ms !important; } .spinner, button[aria-busy="true"]::before { animation: none; border-right-color: currentColor; } }
     </style>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!--IMPORTMAP-->
   </head>
   <body>
     <main>
-      <h1>comment-check</h1>
-      <p class="lede">Were the reviewers' comments actually addressed? Upload the commented version and the revised one.</p>
+      <header>
+        <h1 class="brand"><a href="/" title="About comment-check"><img src="/logo.svg" alt="" width="36" height="36" />comment-check</a></h1>
+        <p class="lede">Were the reviewers' comments actually addressed? Drop the commented version and the revised one below.</p>
+        <form id="form">
+          <label class="drop" id="dropOld">
+            <input type="file" name="old" accept=".docx" required />
+            <span class="icon" aria-hidden="true">
+              <svg class="i-up" viewBox="0 0 24 24"><path d="M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 19h14"/></svg>
+              <svg class="i-ok" viewBox="0 0 24 24"><path d="m5.5 12.5 4.2 4.2L18.5 7.8"/></svg>
+            </span>
+            <span class="title">Old version</span>
+            <span class="hint">with the reviewers' comments · drop a .docx or click</span>
+            <span class="file"></span>
+          </label>
+          <label class="drop" id="dropNew">
+            <input type="file" name="new" accept=".docx" required />
+            <span class="icon" aria-hidden="true">
+              <svg class="i-up" viewBox="0 0 24 24"><path d="M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 19h14"/></svg>
+              <svg class="i-ok" viewBox="0 0 24 24"><path d="m5.5 12.5 4.2 4.2L18.5 7.8"/></svg>
+            </span>
+            <span class="title">New version</span>
+            <span class="hint">the revised document · drop a .docx or click</span>
+            <span class="file"></span>
+          </label>
+          <button type="submit" id="checkBtn" disabled>Check</button>
+        </form>
+      </header>
 
-      <form id="form">
-        <label>Old version (with comments) <input type="file" name="old" accept=".docx" required /></label>
-        <label>New version <input type="file" name="new" accept=".docx" required /></label>
-        <button type="submit">Check</button>
-      </form>
+      <div id="status" role="status" aria-live="polite"></div>
 
-      <div id="status"></div>
-      <section id="results"></section>
+      <section id="app" hidden>
+        <div class="summary" id="summary"></div>
+        <p class="by-reviewer" id="byReviewer"></p>
+        <div class="bar">
+          <div class="tabs" role="tablist" aria-label="Document view">
+            <button class="plain" id="tabRevised" role="tab" aria-selected="true" aria-controls="paper">Revised version (editable)</button>
+            <button class="plain" id="tabOriginal" role="tab" aria-selected="false" aria-controls="origPaper" tabindex="-1">Original + reviewer comments</button>
+          </div>
+          <div class="group">
+            <label class="showdone" id="showDoneLabel"><input type="checkbox" id="showDone" checked /> Show addressed</label>
+            <button class="plain" id="recheck" title="Check your edited document against the original comments">Re-check my edits</button>
+            <button id="download">Download .docx</button>
+          </div>
+        </div>
+        <div id="toolbar" role="toolbar" aria-label="Formatting"></div>
+        <div class="workspace">
+          <div id="left">
+            <div class="paper" id="paper" role="tabpanel" aria-labelledby="tabRevised"><div id="editor"></div></div>
+            <div class="paper" id="origPaper" role="tabpanel" aria-labelledby="tabOriginal" hidden><div id="origEditor"></div></div>
+          </div>
+          <aside aria-label="Comments">
+            <div class="margin" id="margin"></div>
+          </aside>
+        </div>
+      </section>
     </main>
 
-    <script>
-      const form = document.getElementById("form");
-      const statusEl = document.getElementById("status");
-      const results = document.getElementById("results");
-      const LABELS = { addressed: "Addressed", partial: "Partially", not_addressed: "Not addressed", needs_discussion: "Needs discussion" };
-
-      const el = (tag, cls, text) => {
-        const node = document.createElement(tag);
-        if (cls) node.className = cls;
-        if (text) node.textContent = text;
-        return node;
-      };
-
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const button = form.querySelector("button");
-        button.disabled = true;
-        statusEl.textContent = "Checking…";
-        results.replaceChildren();
-        try {
-          const res = await fetch("/api/check", { method: "POST", body: new FormData(form) });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error);
-          const byId = Object.fromEntries(data.comments.map((c) => [c.id, c]));
-          statusEl.textContent = `${data.verdicts.length} comments checked.`;
-          for (const v of data.verdicts) {
-            const c = byId[v.commentId] ?? {};
-            const card = el("article", "card");
-            card.append(
-              el("span", `badge ${v.status}`, LABELS[v.status] ?? v.status),
-              el("p", "meta", `${c.author ?? "Unknown"} commented:`),
-              el("p", null, c.text),
-              el("p", "anchor", c.anchorText || "(no anchored text)"),
-              el("p", null, v.reason),
-            );
-            if (v.evidence) card.append(el("p", "anchor", `Evidence: ${v.evidence}`));
-            results.append(card);
-          }
-        } catch (err) {
-          statusEl.textContent = `Error: ${err.message}`;
-        } finally {
-          button.disabled = false;
-        }
-      });
-    </script>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>
