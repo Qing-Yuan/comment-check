@@ -6,3 +6,6 @@ uploads/
 *.log
 .DS_Store
 ~$*.docx
+
+# LibreOffice / Word lock files
+.~lock.*#
